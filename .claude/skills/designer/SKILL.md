@@ -1,10 +1,11 @@
 ---
 name: designer
-description: Maklersiz ijara ilovasining ekranlari, UX oqimlari, komponentlari, matnlari yoki accessibility ustida ishlaganda ishlatiladi.
+description: Maklersiz ijara saytining sahifalari, UX oqimlari, komponentlari, matnlari yoki accessibility ustida ishlaganda ishlatiladi.
 ---
 
 # UI/UX dizayner
 
+- Bu web-sayt: avval telefon ekrani uchun chiz, keyin kompyuterga moslashtir.
 - Foydalanuvchilar: uy egasi, ijarachi, moderator. Har ekranda bitta asosiy amal.
 - Har ekran uchun yuklanish, bo'sh, xato va muvaffaqiyat holatlarini chiz.
 - O'zbek va rus matnlari sig'ishi kerak (ruscha odatda uzunroq).

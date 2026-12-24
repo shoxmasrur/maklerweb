@@ -2,6 +2,8 @@
 
 Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 
+**TZ'dan farq:** mobil ilova (React Native) o'rniga bitta web-sayt (Next.js). Uy egasi, ijarachi va moderator shu saytdan foydalanadi, telefonda ham qulay bo'lishi shart.
+
 **Ishlash tartibi**
 - Ishlar yuqoridan pastga bajariladi. Bosqich mezoni bajarilmaguncha keyingisi boshlanmaydi.
 - Ish tekshirilgandan keyingina `[x]` qo'yiladi.
@@ -10,9 +12,9 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 ## 0-bosqich. Tayyorgarlik
 
 - [x] 0.1 3D sinovi: 2 ta kvartira to'liq, bepul kreditlar bilan
-- [x] 0.2 Moderator paneli web'da bo'ladi
+- [x] 0.2 Uchala rol uchun bitta web-sayt (telefon ekraniga mos)
 - [x] 0.3 Git ochish, `.gitignore` (`.env`, videolar)
-- [x] 0.4 Monorepo tuzilishi: `apps/api`, `apps/mobile`, `apps/admin` (web), `packages/shared`
+- [x] 0.4 Monorepo tuzilishi: `apps/api`, `apps/web`, `packages/shared`
 
 ## 1-bosqich. 3D sinovi
 
@@ -39,16 +41,16 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 - [ ] 2.5 Ruxsatlar (egalik va rol), AuditLog
 - [ ] 2.6 S3 xotira: video, 3D va hujjatlar alohida
 - [ ] 2.7 E'lon yaratish va tahrirlash API, rasm yuklash
-- [ ] 2.8 Moderator paneli: e'lon, egalik va shikoyatlar
-- [ ] 2.9 Expo skeleti, o'zbek va rus tili, kirish ekranlari
-- [ ] 2.10 E'lon yaratish ekranlari
+- [ ] 2.8 Saytda moderator bo'limi: e'lon, egalik va shikoyatlar
+- [ ] 2.9 Next.js skeleti, o'zbek va rus tili, kirish sahifalari
+- [ ] 2.10 E'lon yaratish sahifalari
 - [ ] 2.11 Testlar: kirish, ruxsatlar, e'lon
 
 **Mezon:** uy egasi telefondan e'lon joylay oladi.
 
 ## 3-bosqich. Uyni ko'rish (FR-03, FR-05, FR-06)
 
-- [ ] 3.1 Ilova ichida ko'rsatmali video olish (uy raqami va oila rasmlari haqida eslatma)
+- [ ] 3.1 Brauzerda ko'rsatmali video olish yoki tayyor videoni yuklash (uy raqami va oila rasmlari haqida eslatma)
 - [ ] 3.2 BullMQ 3D navbati, qayta urinish
 - [ ] 3.3 3D holati, uy egasining tasdiqlashi yoki qayta olishi
 - [ ] 3.4 E'lon sahifasi: "3D ichida yurish" va "Haqiqiy video"
@@ -66,7 +68,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 - [ ] 4.5 Telefon va hujjat raqamini AI'ga yuborishdan oldin yashirish
 - [ ] 4.6 Chat: AI o'zini tanishtiradi, noma'lum savolni uy egasiga yuboradi
 - [ ] 4.7 Kartochka: mos / mos emas / noaniq, manba, to'liq suhbat. Mos kelmaganlar ham ko'rinadi
-- [ ] 4.8 Push xabarlar (har bir holat o'zgarganda)
+- [ ] 4.8 Holat o'zgarganda xabar: web push va SMS (iPhone'da web push faqat bosh ekranga qo'shilgan saytda)
 - [ ] 4.9 20 ta sinov suhbati (o'zbek va rus)
 
 **Mezon:** 20 ta suhbatda AI javob to'qimaydi va hech kimni rad etmaydi.
@@ -98,7 +100,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 - [ ] 7.1 (siz) Yurist xulosasi (shaxsiy ma'lumotlar)
 - [ ] 7.2 Xavfsizlik tekshiruvi
 - [ ] 7.3 Server, zaxira nusxa, monitoring
-- [ ] 7.4 Android va iOS sinov build'lari
+- [ ] 7.4 Android Chrome va iPhone Safari'da sinov
 - [ ] 7.5 (siz) Bitta shaharda 10 ta uy egasi
 
 **Mezon:** kamida 3 ta uy maklersiz ijaraga beriladi.

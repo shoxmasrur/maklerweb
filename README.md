@@ -1,3 +1,3 @@
 # maklerweb
 
-Maklersiz ijara ilovasi. Ish rejasi: [REJA.md](REJA.md).
+Maklersiz ijara web-sayti (Next.js + NestJS). Ish rejasi: [REJA.md](REJA.md).
