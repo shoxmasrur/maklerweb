@@ -15,3 +15,9 @@ pnpm test
 pnpm --filter @ijara/api storage:init
 pnpm --filter @ijara/api start   # http://127.0.0.1:3001/health
 ```
+
+Moderator tayinlash:
+
+```bash
+pnpm --filter @ijara/api moderator <telegramId>
+```

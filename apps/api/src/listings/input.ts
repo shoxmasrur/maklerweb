@@ -49,6 +49,13 @@ export const uploadRequest = z.strictObject({
 
 export const confirmRequest = z.strictObject({ key: z.string().max(200) });
 
+export const documentUploadRequest = z.strictObject({
+  contentType: z.enum([...PHOTO_TYPES, 'application/pdf']),
+  size: z.int().positive().max(MAX_PHOTO_BYTES),
+});
+
+export const complaintRequest = z.strictObject({ reason: text(1000) });
+
 export function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const result = schema.safeParse(body);
   if (!result.success) {

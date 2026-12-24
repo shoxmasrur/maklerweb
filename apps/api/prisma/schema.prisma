@@ -129,6 +129,8 @@ model Listing {
   minTerm   Int? // oy; ixtiyoriy: uy egasidan ortiqcha narsa so'ralmaydi
   amenities String[]      @default([]) // TZ+: jihozlar (FR-02)
   status    ListingStatus @default(draft)
+  rejectReason String? // TZ+: moderator nega rad etgani
+  updatedAt DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
 
   cadastreNumber      String? // TZ+: egalik tekshiruvi va shartnoma
   ownershipVerifiedAt DateTime? @db.Timestamptz(3) // TZ+: bo'sh bo'lsa "tasdiqlanmagan"
@@ -151,7 +153,7 @@ model OwnershipDocument {
   id        String         @id @default(uuid(7))
   listingId String
   listing   Listing        @relation(fields: [listingId], references: [id])
-  fileKey   String
+  fileKey   String         @unique
   status    DocumentStatus @default(uploaded)
   createdAt DateTime       @default(now()) @db.Timestamptz(3)
 

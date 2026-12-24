@@ -7,6 +7,9 @@ import { AuthGuard, Sessions } from './auth/session.js';
 import { ENV, type Env } from './env.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { HealthController } from './health.controller.js';
+import { ComplaintsController } from './listings/complaints.controller.js';
+import { OwnershipController } from './listings/ownership.controller.js';
+import { ModerationController } from './moderation/moderation.controller.js';
 import { ListingsController } from './listings/listings.controller.js';
 import { PhotosController } from './listings/photos.controller.js';
 import { Storage } from './storage/storage.js';
@@ -23,7 +26,8 @@ export class AppModule implements OnApplicationShutdown {
   static register(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, WebhookController, ListingsController, PhotosController],
+      controllers: [HealthController, AuthController, WebhookController, ListingsController, PhotosController,
+        OwnershipController, ComplaintsController, ModerationController],
       providers: [
         Sessions,
         AuthGuard,

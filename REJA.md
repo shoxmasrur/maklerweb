@@ -43,7 +43,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 - [x] 2.5 Ruxsatlar (egalik va rol), AuditLog (2.7 va 2.8 endpoint'larida ulanadi)
 - [x] 2.6 S3 xotira: video, 3D va hujjatlar alohida
 - [x] 2.7 E'lon yaratish va tahrirlash API, rasm yuklash (metama'lumot o'chiriladi)
-- [ ] 2.8 Saytda moderator bo'limi: e'lon, egalik va shikoyatlar
+- [ ] 2.8 Saytda moderator bo'limi: e'lon, egalik va shikoyatlar (API tayyor; sahifalar 2.9 dan keyin)
 - [ ] 2.9 Next.js Mini App skeleti, Telegram mavzusi, o'zbek va rus tili, kirish
 - [ ] 2.10 E'lon yaratish sahifalari. Ixtiyoriy «Kartadan belgilash» tugmasi (`latitude`, `longitude`); aniq nuqta uchrashuvgacha boshqalarga ko'rsatilmaydi
 - [ ] 2.11 Testlar: kirish, ruxsatlar, e'lon

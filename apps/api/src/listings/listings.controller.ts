@@ -80,7 +80,7 @@ export class ListingsController {
     await this.access.ownListing(request.userId!, id);
     const { count } = await this.db.listing.updateMany({
       where: { id, status: { in: ['draft', 'rejected'] } },
-      data: { status: 'moderation' },
+      data: { status: 'moderation', rejectReason: null },
     });
     if (!count) throw new ConflictException("E'lon allaqachon yuborilgan yoki yopilgan");
     return this.one(request, id);
