@@ -126,7 +126,7 @@ model Listing {
   price     Decimal       @db.Decimal(14, 2)
   currency  Currency      @default(UZS) // TZ+
   rooms     Int
-  minTerm   Int // oy
+  minTerm   Int? // oy; ixtiyoriy: uy egasidan ortiqcha narsa so'ralmaydi
   amenities String[]      @default([]) // TZ+: jihozlar (FR-02)
   status    ListingStatus @default(draft)
 

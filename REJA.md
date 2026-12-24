@@ -4,6 +4,8 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 
 **TZ'dan farq:** mobil ilova (React Native) o'rniga **Telegram Mini App** (Next.js). Uy egasi, ijarachi va moderator Telegram ichidan foydalanadi. Kirish Telegram orqali, SMS kod o'rniga (FR-01 dan farq).
 
+**Mahsulot qoidasi:** uy egasidan ortiqcha narsa so'ralmaydi. Majburiy maydonlar: joylashuv (shahar, tuman, mahalla, manzil), narx, xona soni. Qolgani ixtiyoriy yoki avtomatik to'ldiriladi.
+
 **Ishlash tartibi**
 - Ishlar yuqoridan pastga bajariladi. Bosqich mezoni bajarilmaguncha keyingisi boshlanmaydi.
 - Ish tekshirilgandan keyingina `[x]` qo'yiladi.
