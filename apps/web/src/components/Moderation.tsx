@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import { ApiError, type Api } from '../lib/session';
+import { viaSite } from '../lib/upload';
 
 type QueueItem = {
   id: string;
@@ -27,9 +28,6 @@ type QueueItem = {
 type Complaint = { id: string; reason: string; listing: { address: string; status: string } };
 
 type Props = { api: Api; t: (typeof texts)[Locale]; onBack: () => void };
-
-const LOCAL_STORAGE = process.env.NEXT_PUBLIC_S3_ORIGIN ?? '';
-const viaSite = (url: string) => (LOCAL_STORAGE ? url.replace(LOCAL_STORAGE, '/s3') : url);
 
 export default function Moderation({ api, t, onBack }: Props) {
   const [data, setData] = useState<{ queue: QueueItem[]; complaints: Complaint[] } | null>(null);

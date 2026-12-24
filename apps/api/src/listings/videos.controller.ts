@@ -72,6 +72,7 @@ export class VideosController {
       await this.storage.putFile('media', fileKey, clean, 'video/mp4');
       const media = await this.db.media.create({ data: { listingId, type: 'video', room, fileKey } });
       await this.storage.delete('media', key);
+      await this.remoderate(listingId);
       return { id: media.id, room: media.room, url: await this.storage.downloadUrl('media', fileKey) };
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -86,6 +87,14 @@ export class VideosController {
     if (!media) throw new NotFoundException();
     await this.db.media.delete({ where: { id: media.id } });
     await this.storage.delete('media', media.fileKey);
+  }
+
+  /** Yangi fayl moderatorga ko'rinishi kerak; tekshiruvdagi e'lonning `version`i ham yangilanadi. */
+  private async remoderate(listingId: string): Promise<void> {
+    await this.db.listing.updateMany({
+      where: { id: listingId, status: { in: ['active', 'moderation'] } },
+      data: { status: 'moderation' },
+    });
   }
 
   private async editable(request: AuthRequest, listingId: string): Promise<void> {

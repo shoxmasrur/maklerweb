@@ -208,3 +208,22 @@ a {
 .stack input {
   background: var(--bg);
 }
+
+button.item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  font-weight: inherit;
+}
+
+dl {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

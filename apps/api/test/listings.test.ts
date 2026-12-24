@@ -182,3 +182,14 @@ test("video qabul qilinadi, GPS va ovoz o'chiriladi; yaroqsizi rad etiladi", asy
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("faol e'longa rasm qo'shilsa, qayta tekshiruvga o'tadi va egasi uni to'liq ko'radi", async () => {
+  const { id } = await create();
+  await db.listing.update({ where: { id }, data: { status: 'active' } });
+  const image = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#000' } }).jpeg().toBuffer();
+  assert.equal((await upload(id, image)).result.status, 201);
+  const listing = (await call('GET', `/listings/${id}`)).body;
+  assert.equal(listing.status, 'moderation');
+  assert.equal(listing.photos.length, 1);
+  assert.deepEqual(listing.videos, []);
+});

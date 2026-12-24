@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import ListingView from '../components/ListingView';
 import Moderation from '../components/Moderation';
 import NewListing from '../components/NewListing';
 import { texts, type Locale } from '../lib/i18n';
@@ -17,6 +18,7 @@ export default function Home() {
   const [locale, setLocale] = useState<Locale>('uz');
   const [creating, setCreating] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setState({ step: 'loading' });
@@ -67,6 +69,8 @@ export default function Home() {
     return <NewListing api={api} t={t} onDone={done} onCancel={done} />;
   }
 
+  if (opened) return <ListingView api={api} t={t} id={opened} onBack={() => { setOpened(null); void load(); }} />;
+
   if (reviewing) return <Moderation api={api} t={t} onBack={() => { setReviewing(false); void load(); }} />;
 
   async function switchLocale() {
@@ -94,7 +98,8 @@ export default function Home() {
       ) : (
         <ul>
           {listings.map((listing) => (
-            <li className="card" key={listing.id}>
+            <li key={listing.id}>
+              <button type="button" className="card item" onClick={() => setOpened(listing.id)}>
               <div className="row">
                 <strong>{Number(listing.price).toLocaleString('ru-RU')} {listing.currency}</strong>
                 <span className="hint">{t.status[listing.status]}</span>
@@ -103,6 +108,7 @@ export default function Home() {
               {listing.status === 'rejected' && listing.rejectReason && (
                 <p className="hint">{t.rejected}: {listing.rejectReason}</p>
               )}
+              </button>
             </li>
           ))}
         </ul>

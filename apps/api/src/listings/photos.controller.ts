@@ -76,6 +76,7 @@ export class PhotosController {
     await this.storage.put('media', fileKey, clean, 'image/jpeg');
     const media = await this.db.media.create({ data: { listingId, type: 'photo', fileKey } });
     await this.storage.delete('media', key);
+    await this.remoderate(listingId);
     return { id: media.id, url: await this.storage.downloadUrl('media', fileKey) };
   }
 
@@ -87,6 +88,14 @@ export class PhotosController {
     if (!media) throw new NotFoundException();
     await this.db.media.delete({ where: { id: media.id } });
     await this.storage.delete('media', media.fileKey);
+  }
+
+  /** Yangi fayl moderatorga ko'rinishi kerak; tekshiruvdagi e'lonning `version`i ham yangilanadi. */
+  private async remoderate(listingId: string): Promise<void> {
+    await this.db.listing.updateMany({
+      where: { id: listingId, status: { in: ['active', 'moderation'] } },
+      data: { status: 'moderation' },
+    });
   }
 
   private async editable(request: AuthRequest, listingId: string): Promise<void> {

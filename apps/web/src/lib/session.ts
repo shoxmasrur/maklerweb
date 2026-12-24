@@ -26,6 +26,19 @@ export type Listing = {
   rejectReason: string | null;
 };
 
+export type ListingDetails = Listing & {
+  city: string;
+  address: string;
+  minTerm: number | null;
+  amenities: string[];
+  latitude: number | null;
+  longitude: number | null;
+  cadastreNumber: string | null;
+  ownershipVerified: boolean;
+  photos: { id: string; url: string }[];
+  videos: { id: string; room: string; url: string }[];
+};
+
 export type Api = <T>(path: string, init?: { method: string; body?: unknown }) => Promise<T>;
 
 export class ApiError extends Error {

@@ -53,8 +53,13 @@ export class ListingsController {
   @Get(':id')
   async one(@Req() request: AuthRequest, @Param('id') id: string) {
     const listing = await this.access.ownListing(request.userId!, id);
-    const media = await this.db.media.findMany({ where: { listingId: id, type: 'photo' }, orderBy: { id: 'asc' } });
-    return this.view(listing, media);
+    const media = await this.db.media.findMany({ where: { listingId: id }, orderBy: { id: 'asc' } });
+    const videos = await Promise.all(
+      media.filter((m) => m.type === 'video').map(async ({ id, room, fileKey }) => (
+        { id, room, url: await this.storage.downloadUrl('media', fileKey) }
+      )),
+    );
+    return { ...(await this.view(listing, media.filter((m) => m.type === 'photo'))), videos };
   }
 
   @Patch(':id')

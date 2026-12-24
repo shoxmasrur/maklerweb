@@ -5,6 +5,9 @@ const MAX_SIDE = 2560;
 // Lokal xotira manzili sayt orqali (/s3) ochiladi. Haqiqiy HTTPS S3'da bo'sh qoldiriladi.
 const LOCAL_STORAGE = process.env.NEXT_PUBLIC_S3_ORIGIN ?? '';
 
+/** Lokal xotira havolasi sayt manzili orqali ochiladi. */
+export const viaSite = (url: string) => (LOCAL_STORAGE ? url.replace(LOCAL_STORAGE, '/s3') : url);
+
 /** Faylni xotiraga yuborishdagi xato. `status` 0 bo'lsa, javob umuman kelmagan. */
 export class UploadError extends Error {
   status: number;
@@ -60,8 +63,7 @@ async function send(
     method: 'POST',
     body: { contentType: blob.type, size: blob.size },
   });
-  const target = LOCAL_STORAGE ? url.replace(LOCAL_STORAGE, '/s3') : url;
-  await put(target, blob, onProgress);
+  await put(viaSite(url), blob, onProgress);
   await api(path, { method: 'POST', body: { key, ...extra } });
 }
 

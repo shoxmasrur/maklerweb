@@ -1,27 +1,36 @@
 'use client';
 
-// E'lon joylash: bitta ekran. Majburiy: joylashuv, narx, xona soni.
+// E'lon joylash va tahrirlash: bitta ekran. Majburiy: joylashuv, narx, xona soni.
 import { useRef, useState, type FormEvent } from 'react';
 import type { texts, Locale } from '../lib/i18n';
-import { ApiError, type Api } from '../lib/session';
-import { uploadPhoto, uploadVideo, UploadError } from '../lib/upload';
+import { REGIONS } from '../lib/regions';
+import { ApiError, type Api, type ListingDetails } from '../lib/session';
+import { uploadPhoto, uploadVideo, UploadError, viaSite } from '../lib/upload';
 import MapPicker, { type Point } from './MapPicker';
 
-const DISTRICTS = [
-  'Bektemir', 'Chilonzor', 'Mirobod', "Mirzo Ulug'bek", 'Olmazor', 'Sergeli',
-  'Shayxontohur', 'Uchtepa', 'Yakkasaroy', 'Yangihayot', 'Yashnobod', 'Yunusobod',
-];
 const MAX_PHOTOS = 30;
 const MAX_VIDEOS = 10;
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 // Bazaga shu nomlar yoziladi; ekranda tanlangan tildagi nomi ko'rsatiladi (tartib bir xil).
 const ROOMS = ['Mehmonxona', 'Yotoqxona', 'Oshxona', 'Hammom', 'Dahliz', 'Boshqa'];
 
-type Props = { api: Api; t: (typeof texts)[Locale]; onDone: () => void; onCancel: () => void };
+type Props = {
+  api: Api;
+  t: (typeof texts)[Locale];
+  /** Berilsa, shu e'lon tahrirlanadi. */
+  listing?: ListingDetails;
+  onDone: () => void;
+  onCancel: () => void;
+};
 
-export default function NewListing({ api, t, onDone, onCancel }: Props) {
-  const [rooms, setRooms] = useState(0);
-  const [point, setPoint] = useState<Point | null>(null);
+export default function NewListing({ api, t, listing, onDone, onCancel }: Props) {
+  const [city, setCity] = useState(listing?.city ?? 'Toshkent');
+  const [district, setDistrict] = useState(listing?.district ?? '');
+  const [saved, setSaved] = useState({ photos: listing?.photos ?? [], videos: listing?.videos ?? [] });
+  const [rooms, setRooms] = useState(listing?.rooms ?? 0);
+  const [point, setPoint] = useState<Point | null>(
+    listing && listing.latitude !== null ? { latitude: listing.latitude, longitude: listing.longitude! } : null,
+  );
   const [mapOpen, setMapOpen] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [videos, setVideos] = useState<{ file: File; room: number }[]>([]);
@@ -29,7 +38,21 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   // Xatodan keyin qayta yuborilganda ikkinchi e'lon yaratilmaydi va yuklangan rasm takrorlanmaydi.
-  const created = useRef<string | null>(null);
+  const created = useRef<string | null>(listing?.id ?? null);
+  // Ro'yxatda yo'q eski qiymat (qo'lda yozilgan) yo'qolib qolmaydi.
+  const cities = city in REGIONS ? Object.keys(REGIONS) : [city, ...Object.keys(REGIONS)];
+  const districts = REGIONS[city] ?? [];
+  const districtOptions = !district || districts.includes(district) ? districts : [district, ...districts];
+
+  async function removeSaved(kind: 'photos' | 'videos', mediaId: string) {
+    setError('');
+    try {
+      await api(`/listings/${listing!.id}/${kind}/${mediaId}`, { method: 'DELETE' });
+      setSaved((all) => ({ ...all, [kind]: all[kind].filter((item) => item.id !== mediaId) }));
+    } catch {
+      setError(t.sendFailed);
+    }
+  }
   const uploaded = useRef(new Set<File>());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -74,7 +97,10 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
           setBusy(percent < 100 ? `${label} · ${percent}%` : t.checkingVideo));
         uploaded.current.add(video.file);
       }
-      await api(`/listings/${created.current}/submit`, { method: 'POST' });
+      // Tekshiruvdagi yoki faol e'lon qayta yuborilmaydi: server o'zi kerakli holatga o'tkazadi.
+      if (!listing || listing.status === 'draft' || listing.status === 'rejected') {
+        await api(`/listings/${created.current}/submit`, { method: 'POST' });
+      }
       onDone();
     } catch (failure) {
       const fields = failure instanceof ApiError ? failure.fields : [];
@@ -96,21 +122,26 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
   return (
     <main>
       <header>
-        <h1>{t.newListing}</h1>
+        <h1>{listing ? t.edit : t.newListing}</h1>
         <button type="button" className="plain" onClick={onCancel} disabled={!!busy}>{t.cancel}</button>
       </header>
 
       <form onSubmit={(event) => void submit(event)}>
-        <label>{t.fields.city}<input name="city" defaultValue="Toshkent" required maxLength={100} /></label>
+        <label>
+          {t.fields.city}
+          <select name="city" value={city} onChange={(event) => { setCity(event.target.value); setDistrict(''); }}>
+            {cities.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </label>
         <label>
           {t.fields.district}
-          <input name="district" list="districts" required maxLength={100} autoComplete="off" />
+          <select name="district" value={district} required onChange={(event) => setDistrict(event.target.value)}>
+            <option value="" disabled>{t.chooseDistrict}</option>
+            {districtOptions.map((name) => <option key={name}>{name}</option>)}
+          </select>
         </label>
-        <datalist id="districts">
-          {DISTRICTS.map((district) => <option key={district} value={district} />)}
-        </datalist>
-        <label>{t.fields.mahalla}<input name="mahalla" required maxLength={100} /></label>
-        <label>{t.fields.address}<input name="address" required maxLength={200} /></label>
+        <label>{t.fields.mahalla}<input name="mahalla" defaultValue={listing?.mahalla} required maxLength={100} /></label>
+        <label>{t.fields.address}<input name="address" defaultValue={listing?.address} required maxLength={200} /></label>
 
         <button type="button" className="plain" onClick={() => setMapOpen(!mapOpen)} aria-expanded={mapOpen}>
           {point ? `✓ ${t.mapPicked}` : t.pickOnMap}
@@ -123,10 +154,10 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
         )}
 
         <div className="row">
-          <label className="grow">{t.fields.price}<input name="price" inputMode="decimal" required /></label>
+          <label className="grow">{t.fields.price}<input name="price" defaultValue={listing?.price} inputMode="decimal" required /></label>
           <label>
             {t.currency}
-            <select name="currency"><option>UZS</option><option>USD</option></select>
+            <select name="currency" defaultValue={listing?.currency}><option>UZS</option><option>USD</option></select>
           </label>
         </div>
 
@@ -142,6 +173,17 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
           </div>
         </fieldset>
 
+        {saved.photos.length > 0 && (
+          <div className="strip">
+            {saved.photos.map((photo, index) => (
+              <figure className="stack" key={photo.id}>
+                <img src={viaSite(photo.url)} alt={`${t.photos} ${index + 1}`} />
+                <button type="button" className="plain" disabled={!!busy}
+                  onClick={() => void removeSaved('photos', photo.id)}>{t.remove}</button>
+              </figure>
+            ))}
+          </div>
+        )}
         <label>
           {t.photos}
           <input type="file" accept="image/*" multiple
@@ -172,6 +214,17 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
                 }} />
             </label>
           </div>
+          {saved.videos.length > 0 && (
+            <ul>
+              {saved.videos.map((video) => (
+                <li className="card row" key={video.id}>
+                  <span>✓ {video.room}</span>
+                  <button type="button" className="plain" disabled={!!busy}
+                    onClick={() => void removeSaved('videos', video.id)}>{t.remove}</button>
+                </li>
+              ))}
+            </ul>
+          )}
           {videos.length > 0 && (
             <ul>
               {videos.map((video, index) => (
@@ -189,14 +242,14 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
 
         <details>
           <summary>{t.more}</summary>
-          <label>{t.fields.minTerm}<input name="minTerm" type="number" min={1} max={120} inputMode="numeric" /></label>
-          <label>{t.fields.amenities}<input name="amenities" /></label>
-          <label>{t.fields.cadastreNumber}<input name="cadastre" maxLength={50} /></label>
+          <label>{t.fields.minTerm}<input name="minTerm" defaultValue={listing?.minTerm ?? undefined} type="number" min={1} max={120} inputMode="numeric" /></label>
+          <label>{t.fields.amenities}<input name="amenities" defaultValue={listing?.amenities.join(', ')} /></label>
+          <label>{t.fields.cadastreNumber}<input name="cadastre" defaultValue={listing?.cadastreNumber ?? undefined} maxLength={50} /></label>
           <p className="hint">{t.cadastreHint}</p>
         </details>
 
         {error && <p className="card error" role="alert">{error}</p>}
-        <button type="submit" disabled={!!busy}>{busy || t.send}</button>
+        <button type="submit" disabled={!!busy}>{busy || (listing?.status === 'active' || listing?.status === 'moderation' ? t.save : t.send)}</button>
       </form>
     </main>
   );
