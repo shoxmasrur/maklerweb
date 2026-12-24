@@ -16,6 +16,9 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 
 ## 1-bosqich. 3D sinovi
 
+> Qaror: KIRI'da sinov sayt tayyor bo'lganda o'tkaziladi, ungacha API kalit ishlatilmaydi.
+> 1-bosqich mezoni 2-bosqichni to'xtatib turmaydi.
+
 - [ ] 1.1 (siz) KIRI Engine akkaunti va API kalit
 - [x] 1.2 KIRI API hujjatini o'qish: narx, limitlar, natija formati
 - [x] 1.3 Video olish yo'riqnomasi: [docs/3d-sinov.md](docs/3d-sinov.md)
