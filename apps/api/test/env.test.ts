@@ -7,6 +7,10 @@ const ok = {
   REDIS_URL: 'redis://localhost',
   BOT_TOKEN: '1:test',
   WEBHOOK_SECRET: 'test-webhook-secret',
+  S3_ENDPOINT: 'http://localhost:9100',
+  S3_REGION: 'us-east-1',
+  S3_ACCESS_KEY: 'a',
+  S3_SECRET_KEY: 'b',
 };
 
 test("to'g'ri sozlama", () => {

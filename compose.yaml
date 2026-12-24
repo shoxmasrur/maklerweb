@@ -4,6 +4,8 @@ name: maklerweb
 services:
   postgres:
     image: postgres:18-alpine
+    # Rootless Podman'da docker orqali limit berilmasa, konteyner jarayon yarata olmaydi.
+    pids_limit: 512
     environment:
       POSTGRES_USER: ijara
       POSTGRES_PASSWORD: dev
@@ -17,11 +19,24 @@ services:
 
   redis:
     image: redis:8-alpine
+    pids_limit: 512
     ports: ['127.0.0.1:6380:6379']
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 2s
       retries: 30
 
+  # S3'ga mos lokal fayl xotirasi.
+  s3:
+    image: versity/versitygw:v1.12.0
+    pids_limit: 512
+    command: ['--port', ':7070', 'posix', '/data']
+    environment:
+      ROOT_ACCESS_KEY: ijara
+      ROOT_SECRET_KEY: dev-secret-key
+    ports: ['127.0.0.1:9100:7070']
+    volumes: ['s3data:/data']
+
 volumes:
   pgdata:
+  s3data:

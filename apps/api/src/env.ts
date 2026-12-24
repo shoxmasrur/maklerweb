@@ -4,6 +4,10 @@ export type Env = {
   REDIS_URL: string;
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;
+  S3_ENDPOINT: string;
+  S3_REGION: string;
+  S3_ACCESS_KEY: string;
+  S3_SECRET_KEY: string;
 };
 
 export const ENV = Symbol('ENV');
@@ -35,6 +39,14 @@ export function readEnv(source: Record<string, string | undefined>): Env {
   // Telegram secret_token uchun ruxsat etilgan belgilar.
   const WEBHOOK_SECRET = text('WEBHOOK_SECRET', /^[\w-]{16,256}$/);
 
+  const S3_ENDPOINT = url('S3_ENDPOINT', ['http:', 'https:']);
+  const S3_REGION = text('S3_REGION', /^[\w-]+$/);
+  const S3_ACCESS_KEY = text('S3_ACCESS_KEY', /^\S+$/);
+  const S3_SECRET_KEY = text('S3_SECRET_KEY', /^\S+$/);
+
   if (errors.length) throw new Error(errors.join('; '));
-  return { PORT, DATABASE_URL, REDIS_URL, BOT_TOKEN, WEBHOOK_SECRET };
+  return {
+    PORT, DATABASE_URL, REDIS_URL, BOT_TOKEN, WEBHOOK_SECRET,
+    S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY, S3_SECRET_KEY,
+  };
 }

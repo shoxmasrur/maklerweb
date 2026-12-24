@@ -7,6 +7,7 @@ import { AuthGuard, Sessions } from './auth/session.js';
 import { ENV, type Env } from './env.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { HealthController } from './health.controller.js';
+import { Storage } from './storage/storage.js';
 import { WebhookController } from './telegram/webhook.controller.js';
 
 @Module({})
@@ -14,6 +15,7 @@ export class AppModule implements OnApplicationShutdown {
   constructor(
     @Inject(PrismaClient) private readonly db: PrismaClient,
     @Inject(Redis) private readonly redis: Redis,
+    @Inject(Storage) private readonly storage: Storage,
   ) {}
 
   static register(env: Env): DynamicModule {
@@ -27,6 +29,7 @@ export class AppModule implements OnApplicationShutdown {
         Access,
         Audit,
         { provide: ENV, useValue: env },
+        { provide: Storage, useFactory: () => new Storage(env) },
         {
           provide: PrismaClient,
           useFactory: () =>
@@ -49,5 +52,6 @@ export class AppModule implements OnApplicationShutdown {
   async onApplicationShutdown() {
     await this.db.$disconnect();
     this.redis.disconnect();
+    this.storage.close();
   }
 }

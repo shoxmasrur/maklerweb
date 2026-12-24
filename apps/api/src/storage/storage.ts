@@ -1,0 +1,72 @@
+// S3 turidagi fayl xotirasi. Bo'limlar yopiq: faylga faqat qisqa muddatli havola orqali kiriladi.
+import { randomUUID } from 'node:crypto';
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { Env } from '../env.js';
+
+export const BUCKETS = ['media', 'tours', 'documents'] as const;
+export type Bucket = (typeof BUCKETS)[number];
+
+// Hujjat havolasi eng qisqa (TZ: "havola qisqa muddat ishlaydi").
+const DOWNLOAD_SECONDS: Record<Bucket, number> = { media: 3600, tours: 3600, documents: 120 };
+const UPLOAD_SECONDS = 600;
+
+export class Storage {
+  private readonly client: S3Client;
+
+  constructor(env: Env) {
+    this.client = new S3Client({
+      endpoint: env.S3_ENDPOINT,
+      region: env.S3_REGION,
+      credentials: { accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY },
+      forcePathStyle: true,
+      // Aks holda havolaga bo'sh tananing nazorat yig'indisi qo'shilib, yuklash rad etiladi.
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+    });
+  }
+
+  /** Kalitni server yaratadi: foydalanuvchi fayl nomi yoki yo'l tanlay olmaydi. */
+  newKey(): string {
+    return randomUUID();
+  }
+
+  /** Havola faqat aytilgan tur va hajmdagi faylni qabul qiladi. */
+  uploadUrl(bucket: Bucket, key: string, contentType: string, size: number): Promise<string> {
+    return getSignedUrl(
+      this.client,
+      new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType, ContentLength: size }),
+      { expiresIn: UPLOAD_SECONDS, signableHeaders: new Set(['content-type', 'content-length']) },
+    );
+  }
+
+  downloadUrl(bucket: Bucket, key: string): Promise<string> {
+    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: bucket, Key: key }), {
+      expiresIn: DOWNLOAD_SECONDS[bucket],
+    });
+  }
+
+  async delete(bucket: Bucket, key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+  }
+
+  async createBuckets(): Promise<void> {
+    for (const bucket of BUCKETS) {
+      try {
+        await this.client.send(new CreateBucketCommand({ Bucket: bucket }));
+      } catch (error) {
+        const name = (error as Error).name;
+        if (name !== 'BucketAlreadyOwnedByYou' && name !== 'BucketAlreadyExists') throw error;
+      }
+    }
+  }
+
+  close(): void {
+    this.client.destroy();
+  }
+}
