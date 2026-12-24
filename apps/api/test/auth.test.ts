@@ -106,6 +106,22 @@ test("raqam faqat to'g'ri sir va o'z kontakti bilan saqlanadi", async () => {
   assert.equal((await me(token)).user.phone, null);
 });
 
+test("foydalanuvchi faqat tilini o'zgartira oladi", async () => {
+  const { token } = await login(ids[0]!);
+  const patch = async (body: unknown) => {
+    const res = await fetch(`${url}/me`, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return res.status;
+  };
+  assert.equal(await patch({ role: 'moderator' }), 400);
+  assert.equal(await patch({ locale: 'uz' }), 200);
+  const { user } = await me(token);
+  assert.deepEqual([user.locale, user.role], ['uz', 'user']);
+});
+
 test("bir daqiqada 30 tadan ko'p kirish urinishi to'siladi", async () => {
   let status = 0;
   for (let i = 0; i < 31; i++) status = (await post('/auth/telegram', {})).status;

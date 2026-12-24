@@ -1,0 +1,90 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { texts, type Locale } from '../lib/i18n';
+import { deviceLocale, signIn, type Api, type Listing, type User } from '../lib/session';
+
+type State =
+  | { step: 'loading' }
+  | { step: 'outside' }
+  | { step: 'error' }
+  | { step: 'ready'; user: User; api: Api; listings: Listing[] };
+
+export default function Home() {
+  const [state, setState] = useState<State>({ step: 'loading' });
+  const [locale, setLocale] = useState<Locale>('uz');
+
+  const load = useCallback(async () => {
+    setState({ step: 'loading' });
+    setLocale(deviceLocale());
+    try {
+      const session = await signIn();
+      if (!session) return setState({ step: 'outside' });
+      setLocale(session.user.locale);
+      const listings = await session.api<Listing[]>('/listings/mine');
+      setState({ step: 'ready', ...session, listings });
+    } catch {
+      setState({ step: 'error' });
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  const t = texts[locale];
+
+  if (state.step === 'loading') return <main><p className="hint" role="status">{t.loading}</p></main>;
+  if (state.step === 'outside') return <main><p className="card">{t.openInTelegram}</p></main>;
+  if (state.step === 'error') {
+    return (
+      <main>
+        <p className="card" role="alert">{t.failed}</p>
+        <button onClick={() => void load()}>{t.retry}</button>
+      </main>
+    );
+  }
+
+  const { user, api, listings } = state;
+  const other: Locale = locale === 'uz' ? 'ru' : 'uz';
+
+  async function switchLocale() {
+    setLocale(other);
+    // Saqlanmasa ham joriy oynada til o'zgaradi.
+    await api('/me', { method: 'PATCH', body: { locale: other } }).catch(() => undefined);
+  }
+
+  return (
+    <main>
+      <header>
+        <h1>{t.hello}, {user.name}</h1>
+        <button className="plain" onClick={() => void switchLocale()} lang={other}>
+          {other === 'ru' ? 'Русский' : "O'zbekcha"}
+        </button>
+      </header>
+      <h2>{t.myListings}</h2>
+      {listings.length === 0 ? (
+        <p className="card hint">{t.empty}</p>
+      ) : (
+        <ul>
+          {listings.map((listing) => (
+            <li className="card" key={listing.id}>
+              <div className="row">
+                <strong>{Number(listing.price).toLocaleString('ru-RU')} {listing.currency}</strong>
+                <span className="hint">{t.status[listing.status]}</span>
+              </div>
+              <p>{listing.district}, {listing.mahalla} · {listing.rooms} {t.rooms}</p>
+              {listing.status === 'rejected' && listing.rejectReason && (
+                <p className="hint">{t.rejected}: {listing.rejectReason}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}

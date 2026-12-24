@@ -10,3 +10,6 @@ dist/
 tools/kiri-sinov/videolar/
 tools/kiri-sinov/natijalar/
 apps/api/src/generated/
+.next/
+next-env.d.ts
+*.tsbuildinfo
