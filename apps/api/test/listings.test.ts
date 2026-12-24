@@ -1,5 +1,9 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -47,7 +51,7 @@ before(async () => {
 after(async () => {
   const redis = app.get(Redis);
   const users = await db.user.findMany({ where: { telegramId: { in: telegramIds } } });
-  await redis.del(...users.flatMap((u) => [`limit:listing:${u.id}`, `limit:upload:${u.id}`]));
+  await redis.del(...users.flatMap((u) => [`limit:listing:${u.id}`, `limit:upload:${u.id}`, `limit:video:${u.id}`]));
   await cleanup();
   await app.close();
 });
@@ -137,4 +141,44 @@ test("rasm bo'lmagan fayl va boshqa e'lonning kaliti qabul qilinmaydi", async ()
   assert.equal((await call('POST', `/listings/${second.id}/photos`, owner, { key })).status, 400);
   const tooBig = { contentType: 'image/jpeg', size: 11 * 1024 * 1024 };
   assert.equal((await call('POST', `/listings/${first.id}/photos/upload-url`, owner, tooBig)).status, 400);
+});
+
+test("video qabul qilinadi, GPS va ovoz o'chiriladi; yaroqsizi rad etiladi", async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'test-video-'));
+  try {
+    const make = (name: string, size: string) => {
+      const path = join(directory, name);
+      execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `testsrc=size=${size}:duration=1`,
+        '-f', 'lavfi', '-i', 'sine=duration=1', '-metadata', 'location=+41.3111+069.2797/', '-shortest', '-f', 'mov', path]);
+      return readFileSync(path);
+    };
+    const { id } = await create();
+    const path = `/listings/${id}/videos`;
+    const send = async (file: Buffer) => {
+      const contentType = 'video/mp4';
+      const link = (await call('POST', `${path}/upload-url`, owner, { contentType, size: file.length })).body;
+      const put = await fetch(link.url, { method: 'PUT', body: new Uint8Array(file), headers: { 'content-type': contentType } });
+      assert.equal(put.status, 200);
+      return call('POST', path, owner, { key: link.key, room: 'Oshxona' });
+    };
+
+    const original = make('a.mp4', '640x360');
+    assert.ok(original.includes('+41.3111'));
+    const saved = await send(original);
+    assert.equal(saved.status, 201);
+    assert.equal(saved.body.room, 'Oshxona');
+    const stored = Buffer.from(await (await fetch(saved.body.url)).arrayBuffer());
+    assert.equal(stored.includes('+41.3111'), false);
+    const result = join(directory, 'natija.mp4');
+    writeFileSync(result, stored);
+    const streams = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', result]);
+    assert.equal(streams.toString().trim(), 'video');
+
+    assert.equal((await send(make('b.mp4', '2560x1440'))).status, 400);
+    assert.equal((await send(Buffer.from('#EXTM3U\nbu video emas'))).status, 400);
+    assert.equal((await call('DELETE', `${path}/${saved.body.id}`, stranger)).status, 404);
+    assert.equal((await call('DELETE', `${path}/${saved.body.id}`)).status, 204);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

@@ -15,6 +15,7 @@ pnpm test
 pnpm --filter @ijara/api storage:init
 pnpm --filter @ijara/api start   # http://127.0.0.1:3001/health
 pnpm --filter @ijara/web dev     # http://127.0.0.1:3000 (boshqa terminalda)
+# Video tekshiruvi uchun serverda ffmpeg va ffprobe o'rnatilgan bo'lishi kerak.
 ```
 
 Moderator tayinlash:

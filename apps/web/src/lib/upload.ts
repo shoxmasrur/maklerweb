@@ -1,4 +1,4 @@
-// Rasmni telefonda kichraytirib, vaqtinchalik havola orqali yuklaydi.
+// Fayllarni vaqtinchalik havola orqali yuklaydi; rasm telefonda kichraytiriladi.
 import type { Api } from './session';
 
 const MAX_SIDE = 2560;
@@ -22,9 +22,7 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
-export async function uploadPhoto(api: Api, listingId: string, file: File): Promise<void> {
-  const blob = await shrink(file);
-  const path = `/listings/${listingId}/photos`;
+async function send(api: Api, path: string, blob: Blob, extra: Record<string, string> = {}): Promise<void> {
   const { key, url } = await api<{ key: string; url: string }>(`${path}/upload-url`, {
     method: 'POST',
     body: { contentType: blob.type, size: blob.size },
@@ -32,5 +30,15 @@ export async function uploadPhoto(api: Api, listingId: string, file: File): Prom
   const target = LOCAL_STORAGE ? url.replace(LOCAL_STORAGE, '/s3') : url;
   const response = await fetch(target, { method: 'PUT', body: blob, headers: { 'content-type': blob.type } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  await api(path, { method: 'POST', body: { key } });
+  await api(path, { method: 'POST', body: { key, ...extra } });
+}
+
+export async function uploadPhoto(api: Api, listingId: string, file: File): Promise<void> {
+  await send(api, `/listings/${listingId}/photos`, await shrink(file));
+}
+
+export async function uploadVideo(api: Api, listingId: string, file: File, room: string): Promise<void> {
+  // Ba'zi telefonlar tur bermaydi: nomidan aniqlanadi. Mazmunni server tekshiradi.
+  const type = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4');
+  await send(api, `/listings/${listingId}/videos`, new Blob([file], { type }), { room });
 }

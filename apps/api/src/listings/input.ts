@@ -49,6 +49,16 @@ export const uploadRequest = z.strictObject({
 
 export const confirmRequest = z.strictObject({ key: z.string().max(200) });
 
+export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+
+export const videoUploadRequest = z.strictObject({
+  contentType: z.enum(['video/mp4', 'video/quicktime']),
+  size: z.int().positive().max(MAX_VIDEO_BYTES),
+});
+
+// Xona nomi 3D skan va ko'rsatish uchun kerak.
+export const videoConfirmRequest = z.strictObject({ key: z.string().max(200), room: text(50) });
+
 export const documentUploadRequest = z.strictObject({
   contentType: z.enum([...PHOTO_TYPES, 'application/pdf']),
   size: z.int().positive().max(MAX_PHOTO_BYTES),

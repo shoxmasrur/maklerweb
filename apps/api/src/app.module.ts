@@ -12,6 +12,7 @@ import { OwnershipController } from './listings/ownership.controller.js';
 import { ModerationController } from './moderation/moderation.controller.js';
 import { ListingsController } from './listings/listings.controller.js';
 import { PhotosController } from './listings/photos.controller.js';
+import { VideosController } from './listings/videos.controller.js';
 import { Storage } from './storage/storage.js';
 import { WebhookController } from './telegram/webhook.controller.js';
 
@@ -27,7 +28,7 @@ export class AppModule implements OnApplicationShutdown {
     return {
       module: AppModule,
       controllers: [HealthController, AuthController, WebhookController, ListingsController, PhotosController,
-        OwnershipController, ComplaintsController, ModerationController],
+        VideosController, OwnershipController, ComplaintsController, ModerationController],
       providers: [
         Sessions,
         AuthGuard,

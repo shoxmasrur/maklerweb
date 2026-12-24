@@ -4,7 +4,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import { ApiError, type Api } from '../lib/session';
-import { uploadPhoto } from '../lib/upload';
+import { uploadPhoto, uploadVideo } from '../lib/upload';
 import MapPicker, { type Point } from './MapPicker';
 
 const DISTRICTS = [
@@ -12,6 +12,10 @@ const DISTRICTS = [
   'Shayxontohur', 'Uchtepa', 'Yakkasaroy', 'Yangihayot', 'Yashnobod', 'Yunusobod',
 ];
 const MAX_PHOTOS = 30;
+const MAX_VIDEOS = 10;
+const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+// Bazaga shu nomlar yoziladi; ekranda tanlangan tildagi nomi ko'rsatiladi (tartib bir xil).
+const ROOMS = ['Mehmonxona', 'Yotoqxona', 'Oshxona', 'Hammom', 'Dahliz', 'Boshqa'];
 
 type Props = { api: Api; t: (typeof texts)[Locale]; onDone: () => void; onCancel: () => void };
 
@@ -20,6 +24,8 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
   const [point, setPoint] = useState<Point | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
+  const [videos, setVideos] = useState<{ file: File; room: number }[]>([]);
+  const [room, setRoom] = useState(0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   // Xatodan keyin qayta yuborilganda ikkinchi e'lon yaratilmaydi va yuklangan rasm takrorlanmaydi.
@@ -60,12 +66,20 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
         await uploadPhoto(api, created.current, file);
         uploaded.current.add(file);
       }
+      const clips = videos.filter((video) => !uploaded.current.has(video.file));
+      for (const [index, video] of clips.entries()) {
+        setBusy(`${t.uploadingVideo} ${index + 1}/${clips.length}`);
+        await uploadVideo(api, created.current, video.file, ROOMS[video.room]!);
+        uploaded.current.add(video.file);
+      }
       await api(`/listings/${created.current}/submit`, { method: 'POST' });
       onDone();
     } catch (failure) {
       const fields = failure instanceof ApiError ? failure.fields : [];
       const names = fields.map((field) => t.fields[field as keyof typeof t.fields] ?? field);
-      setError(names.length ? `${t.checkFields} ${names.join(', ')}` : t.sendFailed);
+      // Video rad etilsa, server sababini aytadi (uzunlik, o'lcham).
+      const reason = failure instanceof ApiError ? failure.reason : '';
+      setError(names.length ? `${t.checkFields} ${names.join(', ')}` : reason || t.sendFailed);
       setBusy('');
     }
   }
@@ -125,6 +139,44 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
             onChange={(event) => setPhotos([...(event.target.files ?? [])].slice(0, MAX_PHOTOS))} />
         </label>
         <p className="hint">{photos.length ? `${photos.length} ${t.selected}` : t.photoPrivacy}</p>
+
+        <fieldset>
+          <legend>{t.videos}</legend>
+          <p className="hint">{t.videoHint}</p>
+          <div className="row">
+            <label className="grow">
+              {t.room}
+              <select value={room} onChange={(event) => setRoom(Number(event.target.value))}>
+                {t.roomNames.map((name, index) => <option key={name} value={index}>{name}</option>)}
+              </select>
+            </label>
+            <label className="grow">
+              {t.addVideo}
+              <input type="file" accept="video/mp4,video/quicktime" disabled={!!busy || videos.length >= MAX_VIDEOS}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  if (file.size > MAX_VIDEO_BYTES) return setError(t.videoTooBig);
+                  setError('');
+                  setVideos((list) => [...list, { file, room }]);
+                }} />
+            </label>
+          </div>
+          {videos.length > 0 && (
+            <ul>
+              {videos.map((video, index) => (
+                <li className="card row" key={index}>
+                  <span>{t.roomNames[video.room]} · {Math.ceil(video.file.size / 1048576)} MB</span>
+                  <button type="button" className="plain" disabled={!!busy || uploaded.current.has(video.file)}
+                    onClick={() => setVideos((list) => list.filter((item) => item !== video))}>
+                    {t.remove}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </fieldset>
 
         <details>
           <summary>{t.more}</summary>

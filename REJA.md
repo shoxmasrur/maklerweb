@@ -52,7 +52,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 
 ## 3-bosqich. Uyni ko'rish (FR-03, FR-05, FR-06)
 
-- [ ] 3.1 Tayyor videoni yuklash va olish bo'yicha ko'rsatma (Telegram ichida kamera bilan olishni alohida sinash) (uy raqami va oila rasmlari haqida eslatma)
+- [ ] 3.1 (yuklash va ko'rsatma tayyor; Telegram ichida kamera bilan olish telefonda sinalmagan) Tayyor videoni yuklash va olish bo'yicha ko'rsatma (Telegram ichida kamera bilan olishni alohida sinash) (uy raqami va oila rasmlari haqida eslatma)
 - [ ] 3.2 BullMQ 3D navbati, qayta urinish
 - [ ] 3.3 3D holati, uy egasining tasdiqlashi yoki qayta olishi
 - [ ] 3.4 E'lon sahifasi: "3D ichida yurish" va "Haqiqiy video"

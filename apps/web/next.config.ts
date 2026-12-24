@@ -8,6 +8,9 @@ const storage = process.env.S3_PROXY ?? 'http://127.0.0.1:9100';
 
 const config: NextConfig = {
   env: { NEXT_PUBLIC_S3_ORIGIN: storage },
+  // Katta video proxy orqali 30 soniyadan (standart) uzoqroq yuklanadi.
+  // Standart 10 MB chegarasi videoni kesib qo'yadi. Haqiqiy serverda fayl to'g'ridan-to'g'ri S3'ga boradi.
+  experimental: { proxyTimeout: 600_000, proxyClientMaxBodySize: '510mb' },
   rewrites: async () => [
     { source: '/api/:path*', destination: `${api}/:path*` },
     ...(storage ? [{ source: '/s3/:path*', destination: `${storage}/:path*` }] : []),

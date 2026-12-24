@@ -31,10 +31,12 @@ export type Api = <T>(path: string, init?: { method: string; body?: unknown }) =
 export class ApiError extends Error {
   status: number;
   fields: string[];
-  constructor(status: number, fields: string[]) {
+  reason: string;
+  constructor(status: number, fields: string[], reason = '') {
     super(`HTTP ${status}`);
     this.status = status;
     this.fields = fields;
+    this.reason = reason;
   }
 }
 
@@ -45,8 +47,9 @@ async function request<T>(path: string, token?: string, init?: { method: string;
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   });
   if (!response.ok) {
-    const error = (await response.json().catch(() => null)) as { fields?: string[] } | null;
-    throw new ApiError(response.status, error?.fields ?? []);
+    const error = (await response.json().catch(() => null)) as { fields?: string[]; message?: string } | null;
+    // Faqat 400 xabari foydalanuvchi uchun yozilgan.
+    throw new ApiError(response.status, error?.fields ?? [], response.status === 400 ? error?.message : '');
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }

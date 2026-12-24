@@ -1,5 +1,9 @@
 // S3 turidagi fayl xotirasi. Bo'limlar yopiq: faylga faqat qisqa muddatli havola orqali kiriladi.
 import { randomUUID } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -68,6 +72,26 @@ export class Storage {
 
   async put(bucket: Bucket, key: string, body: Uint8Array, contentType: string): Promise<void> {
     await this.client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }));
+  }
+
+  /** Katta obyektni xotiraga olmasdan faylga yozadi. Obyekt yo'q bo'lsa `false`. */
+  async download(bucket: Bucket, key: string, path: string): Promise<boolean> {
+    try {
+      const { Body } = await this.client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+      if (!Body) return false;
+      await pipeline(Body as Readable, createWriteStream(path));
+      return true;
+    } catch (error) {
+      if ((error as Error).name === 'NoSuchKey') return false;
+      throw error;
+    }
+  }
+
+  async putFile(bucket: Bucket, key: string, path: string, contentType: string): Promise<void> {
+    await this.client.send(new PutObjectCommand({
+      Bucket: bucket, Key: key, Body: createReadStream(path), ContentLength: (await stat(path)).size,
+      ContentType: contentType,
+    }));
   }
 
   async createBuckets(): Promise<void> {
