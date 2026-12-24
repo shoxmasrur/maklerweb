@@ -1,6 +1,7 @@
 import { Inject, Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Redis } from 'ioredis';
+import { Access, Audit, ModeratorGuard } from './access/access.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard, Sessions } from './auth/session.js';
 import { ENV, type Env } from './env.js';
@@ -22,6 +23,9 @@ export class AppModule implements OnApplicationShutdown {
       providers: [
         Sessions,
         AuthGuard,
+        ModeratorGuard,
+        Access,
+        Audit,
         { provide: ENV, useValue: env },
         {
           provide: PrismaClient,
