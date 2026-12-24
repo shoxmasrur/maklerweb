@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import { ApiError, type Api, type User } from '../lib/session';
+import VoiceButton from './VoiceButton';
 
 type Question = { id: string; text: string; approved: boolean; rule: string };
 type Draft = { ownerText: string; questions: Question[]; skipped?: string[] };
@@ -61,9 +62,16 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
     setBusy('');
   }
 
-  const generate = () => run(c.generating, async () => {
-    show(await api<Draft>(`${base}/questions/generate`, { method: 'POST', body: { text: ownerText.trim() } }));
+  const generate = (text = ownerText) => run(c.generating, async () => {
+    show(await api<Draft>(`${base}/questions/generate`, { method: 'POST', body: { text: text.trim() } }));
   });
+
+  /** Aytilgan gap matnga qo'shiladi va savollar darrov tuziladi; uy egasi keyin tahrirlay oladi. */
+  function heard(spoken: string) {
+    const text = [ownerText.trim(), spoken].filter(Boolean).join(' ').slice(0, 2000);
+    setOwnerText(text);
+    if (text.length >= 10) void generate(text);
+  }
 
   const approve = () => run(t.sending, async () => {
     const body = { questions: questions.filter((q) => q.text.trim()).map(({ id, text }) => ({ id, text: text.trim() })) };
@@ -102,6 +110,7 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
           <textarea value={ownerText} maxLength={2000} rows={4} onChange={(event) => setOwnerText(event.target.value)} />
         </label>
         <p className="hint">{c.wantedHint}</p>
+        <VoiceButton t={t} path={`${base}/questions/voice`} disabled={!!busy} onText={heard} onError={setError} />
         <button type="button" className="plain" disabled={!!busy || ownerText.trim().length < 10} onClick={() => void generate()}>
           {busy === c.generating ? c.generating : c.generate}
         </button>
@@ -137,7 +146,7 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
         <article className="card stack" key={candidate.id}>
           <div className="row">
             <strong>{candidate.name}</strong>
-            <strong>{candidate.percent === null ? '—' : `${candidate.percent}%`}</strong>
+            <strong>{c.match}: {candidate.percent === null ? '—' : `${candidate.percent}%`}</strong>
           </div>
           <p className="hint">{c.status[candidate.status as keyof typeof c.status] ?? candidate.status}</p>
           {candidate.summary && <p>{candidate.summary}</p>}

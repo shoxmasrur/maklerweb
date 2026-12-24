@@ -24,6 +24,9 @@ const uz = {
   },
   hire: {
     title: 'Ijarachiga savollar', wanted: 'Qanday odam xohlaysiz?', wantedHint: "Masalan: oilali, chekmaydigan, kamida 6 oyga. AI shundan savollar tuzadi.",
+    speak: "🎤 Gapirib berish", stop: "⏹ To'xtatish", listening: 'Gapiring… tugatgach to\'xtating', transcribing: "Ovoz matnga aylantirilmoqda…",
+    voiceHint: "Ovozingiz matnga aylantirish uchun nai.uz xizmatiga yuboriladi va saqlanmaydi.",
+    noMic: "Mikrofon ochilmadi. Telegramga mikrofon ruxsatini bering yoki yozing.", match: 'Moslik',
     generate: 'Savollar tuzish', generating: 'AI savol tuzmoqda…', skipped: "Bu talab so'ralmaydi:", question: 'Savol',
     approveQuestions: 'Savollarni tasdiqlash', approved: 'Ijarachilar shu savollarga javob beradi.',
     candidates: 'Nomzodlar', none: "Hali ariza yo'q. E'lon faol bo'lgach, ijarachilar ariza yuboradi.",
@@ -126,6 +129,9 @@ const ru: typeof uz = {
   },
   hire: {
     title: 'Вопросы арендатору', wanted: 'Кого вы хотите видеть?', wantedHint: 'Например: семейные, некурящие, минимум на 6 месяцев. ИИ составит вопросы.',
+    speak: '🎤 Сказать голосом', stop: '⏹ Остановить', listening: 'Говорите… затем нажмите «Остановить»', transcribing: 'Распознаём речь…',
+    voiceHint: 'Запись отправляется в сервис nai.uz для перевода в текст и не сохраняется.',
+    noMic: 'Микрофон недоступен. Разрешите Telegram доступ к микрофону или напишите текстом.', match: 'Совпадение',
     generate: 'Составить вопросы', generating: 'ИИ составляет вопросы…', skipped: 'Об этом не спрашиваем:', question: 'Вопрос',
     approveQuestions: 'Утвердить вопросы', approved: 'Арендаторы отвечают на эти вопросы.',
     candidates: 'Кандидаты', none: 'Заявок пока нет. Они появятся, когда объявление станет активным.',

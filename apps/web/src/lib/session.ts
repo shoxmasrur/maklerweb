@@ -41,6 +41,10 @@ export type ListingDetails = Listing & {
   videos: { id: string; room: string; url: string }[];
 };
 
+/** Token faqat xotirada turadi; fayl yuboradigan so'rov uni shu yerdan oladi. */
+let current = '';
+export const authorization = () => `Bearer ${current}`;
+
 export type Api = <T>(path: string, init?: { method: string; body?: unknown }) => Promise<T>;
 
 export class ApiError extends Error {
@@ -79,6 +83,7 @@ export async function signIn(): Promise<{ user: User; api: Api } | null> {
     method: 'POST',
     body: { initData: webApp.initData },
   });
+  current = token;
   return { user, api: (path, init) => request(path, token, init) };
 }
 

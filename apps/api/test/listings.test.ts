@@ -13,6 +13,7 @@ import { AppModule } from '../src/app.module.js';
 import { Interviewer, isForbidden, redact } from '../src/ai/interviewer.js';
 import { ApplicationsController } from '../src/applications/applications.controller.js';
 import { Notifier } from '../src/telegram/notifier.js';
+import { Transcriber } from '../src/ai/transcriber.js';
 import { Sessions } from '../src/auth/session.js';
 import { readEnv } from '../src/env.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
@@ -44,6 +45,7 @@ before(async () => {
   await app.listen(0, '127.0.0.1');
   // Testlar Claude va Telegram'ga so'rov yubormaydi.
   app.get(Notifier).send = async (telegramId, text) => void sent.push({ telegramId, text });
+  app.get(Transcriber).text = async (audio, type) => `${type}:${audio.length}`;
   const ai = app.get(Interviewer);
   ai.questions = async () => ({
     items: [{ rule: 'Oilali bo\'lsin', question: 'Oilalimisiz?' }, { rule: 'Chekmasin', question: 'Chekasizmi?' }],
@@ -71,7 +73,7 @@ before(async () => {
 after(async () => {
   const redis = app.get(Redis);
   const users = await db.user.findMany({ where: { telegramId: { in: telegramIds } } });
-  await redis.del(...users.flatMap((u) => [`limit:listing:${u.id}`, `limit:upload:${u.id}`, `limit:video:${u.id}`, `limit:ai-questions:${u.id}`, `limit:apply:${u.id}`]));
+  await redis.del(...users.flatMap((u) => [`limit:listing:${u.id}`, `limit:upload:${u.id}`, `limit:video:${u.id}`, `limit:ai-questions:${u.id}`, `limit:apply:${u.id}`, `limit:voice:${u.id}`]));
   await cleanup();
   await app.close();
 });
@@ -249,6 +251,12 @@ test("ariza: faqat tasdiqlangan savol beriladi, raqam tasdiqdan keyin ochiladi, 
   assert.deepEqual((await call('GET', `/catalog/${id}/questions`, stranger)).body.questions, []);
   assert.equal((await call('POST', `/listings/${id}/questions/generate`, stranger, { text: 'begona odam matni' })).status, 404);
 
+  const speak = (token: string) => fetch(`${url}/listings/${id}/questions/voice`, {
+    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'audio/webm' }, body: new Uint8Array([1, 2, 3]),
+  });
+  assert.deepEqual(await (await speak(owner)).json(), { text: 'audio/webm:3' });
+  assert.equal((await speak(stranger)).status, 404);
+
   const forbidden = { questions: [{ id: draft.questions[0].id, text: 'Millatingiz qanaqa?' }] };
   assert.equal((await call('PUT', `/listings/${id}/questions`, owner, forbidden)).status, 400);
   const questions = draft.questions.map(({ id, text }: { id: string; text: string }) => ({ id, text }));
@@ -263,6 +271,10 @@ test("ariza: faqat tasdiqlangan savol beriladi, raqam tasdiqdan keyin ochiladi, 
   assert.equal((await call('POST', `/listings/${id}/applications`, stranger, { answers })).status, 201);
   assert.equal((await call('POST', `/listings/${id}/applications`, stranger, { answers })).status, 409);
   assert.deepEqual(seenByAi.at(-1), ['ha', "yo'q"]);
+  const notice = sent.findLast((m) => m.telegramId === telegramIds[0])!.text;
+  assert.match(notice, /Moslik: 50% \(2 dan 1\)/);
+  assert.match(notice, /Mos emas:\n• Chekasizmi\?\n {2}Javobi: yo'q/);
+
 
   assert.equal((await call('GET', `/listings/${id}/applications`, stranger)).status, 404);
   const [candidate] = (await call('GET', `/listings/${id}/applications`)).body;

@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Redis } from 'ioredis';
 import { Access, Audit, ModeratorGuard } from './access/access.js';
 import { Interviewer } from './ai/interviewer.js';
+import { Transcriber } from './ai/transcriber.js';
 import { ApplicationsController } from './applications/applications.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard, Sessions } from './auth/session.js';
@@ -41,7 +42,8 @@ export class AppModule implements OnApplicationShutdown {
         Access,
         Audit,
         { provide: Interviewer, useFactory: () => new Interviewer(env.ANTHROPIC_API_KEY) },
-        { provide: Notifier, useFactory: () => new Notifier(env.BOT_TOKEN) },
+        { provide: Notifier, useFactory: () => new Notifier(env.BOT_TOKEN, env.WEB_APP_URL) },
+        { provide: Transcriber, useFactory: () => new Transcriber(env.NAI_API_KEY) },
         { provide: ENV, useValue: env },
         { provide: Storage, useFactory: () => new Storage(env) },
         {

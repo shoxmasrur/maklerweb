@@ -16,9 +16,11 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import type { IncomingMessage } from 'node:http';
 import { z } from 'zod';
 import { Access } from '../access/access.js';
-import { Interviewer, isForbidden, type Language } from '../ai/interviewer.js';
+import { Interviewer, isForbidden, redact, type Language } from '../ai/interviewer.js';
+import { Transcriber } from '../ai/transcriber.js';
 import { AuthGuard, Sessions, type AuthRequest } from '../auth/session.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { parse } from '../listings/input.js';
@@ -36,6 +38,56 @@ const movedIn = z.strictObject({ movedIn: z.boolean() });
 const WAITING = ['new', 'ready'] as const;
 const FOLLOW_UP_AFTER_MS = 24 * 3600 * 1000;
 const CHECK_EVERY_MS = 15 * 60 * 1000;
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+
+type Scored = { match: 'yes' | 'no' | 'unclear'; note: string; value: string; question: { text: string; order: number } };
+
+/** Baholanmagan arizada (summary yo'q) foiz ko'rsatilmaydi: 0% noto'g'ri tushunilar edi. */
+function percent(answers: { match: string }[], summary: string | null): number | null {
+  if (!answers.length || summary === null) return null;
+  return Math.round((answers.filter((answer) => answer.match === 'yes').length / answers.length) * 100);
+}
+
+/** Uy egasiga botda boradigan xabar: foiz, nimasi mos va nimasi mos emas. */
+function report(
+  place: string,
+  name: string,
+  summary: string | null,
+  answers: Scored[],
+  language: Language,
+  hasPhone: boolean,
+): string {
+  const t = language === 'ru'
+    ? {
+        title: 'Новая заявка', who: 'Кандидат', score: 'Совпадение', of: 'из', yes: '✅ Подходит', no: '❌ Не подходит',
+        unclear: '❔ Неясно', answer: 'Ответ', failed: 'ИИ не смог оценить ответы, посмотрите их сами.',
+        none: 'Вопросы не утверждены, поэтому совпадение не рассчитано.',
+        open: 'Чтобы одобрить или отклонить, откройте приложение и своё объявление.',
+        phone: 'Для одобрения сначала поделитесь там номером телефона.',
+      }
+    : {
+        title: 'Yangi ariza', who: 'Nomzod', score: 'Moslik', of: 'dan', yes: '✅ Mos', no: "❌ Mos emas",
+        unclear: "❔ Noaniq", answer: 'Javobi', failed: "AI javoblarni baholay olmadi, ularni o'zingiz ko'ring.",
+        none: "Savollar tasdiqlanmagani uchun moslik foizi hisoblanmadi.",
+        open: "Tasdiqlash yoki rad etish uchun ilovada e'loningizni oching.",
+        phone: "Tasdiqlashdan oldin u yerda telefon raqamingizni ulashing.",
+      };
+  const score = percent(answers, summary);
+  const matched = answers.filter((answer) => answer.match === 'yes').length;
+  const lines = [`${t.title}: ${place}`, `${t.who}: ${name}`];
+  if (score !== null) lines.push(`${t.score}: ${score}% (${answers.length} ${t.of} ${matched})`);
+  else lines.push(answers.length ? t.failed : t.none);
+  for (const match of ['no', 'unclear', 'yes'] as const) {
+    const group = answers.filter((answer) => answer.match === match);
+    if (!group.length || score === null) continue;
+    lines.push('', `${t[match]}:`);
+    for (const { question, value } of group) lines.push(`• ${question.text}`, `  ${t.answer}: ${redact(value)}`);
+  }
+  if (summary) lines.push('', summary);
+  lines.push('', t.open);
+  if (!hasPhone) lines.push(t.phone);
+  return lines.join('\n');
+}
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -48,6 +100,7 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     @Inject(Sessions) private readonly sessions: Sessions,
     @Inject(Interviewer) private readonly ai: Interviewer,
     @Inject(Notifier) private readonly bot: Notifier,
+    @Inject(Transcriber) private readonly stt: Transcriber,
   ) {}
 
   onModuleInit() {
@@ -117,6 +170,23 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     return { ...(await this.current(listingId)), skipped };
   }
 
+  /** Ovoz so'rov tanasida xom holda keladi (Content-Type: audio/*); faqat matni qaytariladi. */
+  @Post('listings/:listingId/questions/voice')
+  @HttpCode(200)
+  async voice(@Req() request: AuthRequest & IncomingMessage, @Param('listingId') listingId: string) {
+    await this.access.ownListing(request.userId!, listingId);
+    await this.sessions.limit(`voice:${request.userId}`, 20, 3600);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of request) {
+      size += (chunk as Buffer).length;
+      if (size > MAX_AUDIO_BYTES) throw new BadRequestException('Ovoz juda uzun');
+      chunks.push(chunk as Buffer);
+    }
+    const { locale } = await this.db.user.findUniqueOrThrow({ where: { id: request.userId! } });
+    return { text: await this.stt.text(Buffer.concat(chunks), request.headers['content-type'] ?? '', locale) };
+  }
+
   /** Uy egasi tahrirlab tasdiqlaydi: ro'yxatda qolmagan savol ijarachiga berilmaydi. */
   @Put('listings/:listingId/questions')
   async approve(@Req() request: AuthRequest, @Param('listingId') listingId: string, @Body() body: unknown) {
@@ -179,7 +249,7 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
       },
     });
     if (questions.length) await this.evaluate(application.id, listing.owner.locale);
-    await this.bot.send(listing.owner.telegramId, `Yangi ariza: ${listing.district}, ${listing.mahalla}. Ilovada ko'ring.`);
+    await this.notifyOwner(application.id);
     return { id: application.id };
   }
 
@@ -223,9 +293,7 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
         summary,
         movedIn,
         name: tenant.name,
-        percent: answers.length
-          ? Math.round((answers.filter((answer) => answer.match === 'yes').length / answers.length) * 100)
-          : null,
+        percent: percent(answers, summary),
         answers: answers
           .sort((a, b) => a.question.order - b.question.order)
           .map(({ value, match, note, question }) => ({ question: question.text, value, match, note })),
@@ -285,6 +353,20 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     for (const telegramId of others) {
       await this.bot.send(telegramId, `${listing.district}, ${listing.mahalla} dagi uy band bo'ldi.`);
     }
+  }
+
+  private async notifyOwner(applicationId: string): Promise<void> {
+    const { tenant, listing, summary, answers } = await this.db.application.findUniqueOrThrow({
+      where: { id: applicationId },
+      include: {
+        tenant: true,
+        listing: { include: { owner: true } },
+        answers: { include: { question: true }, orderBy: { question: { order: 'asc' } } },
+      },
+    });
+    const { owner } = listing;
+    const place = `${listing.district}, ${listing.mahalla}`;
+    await this.bot.send(owner.telegramId, report(place, tenant.name, summary, answers, owner.locale, !!owner.phone));
   }
 
   private async evaluate(applicationId: string, language: Language): Promise<void> {

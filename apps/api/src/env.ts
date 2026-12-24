@@ -10,6 +10,9 @@ export type Env = {
   S3_SECRET_KEY: string;
   /** Bo'lmasa, AI qismi 503 qaytaradi, qolgani ishlaydi. */
   ANTHROPIC_API_KEY?: string;
+  NAI_API_KEY?: string;
+  /** Mini App manzili (HTTPS): bot xabaridagi tugma shuni ochadi. */
+  WEB_APP_URL?: string;
 };
 
 export const ENV = Symbol('ENV');
@@ -51,5 +54,7 @@ export function readEnv(source: Record<string, string | undefined>): Env {
     PORT, DATABASE_URL, REDIS_URL, BOT_TOKEN, WEBHOOK_SECRET,
     S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY, S3_SECRET_KEY,
     ANTHROPIC_API_KEY: source.ANTHROPIC_API_KEY || undefined,
+    NAI_API_KEY: source.NAI_API_KEY || undefined,
+    WEB_APP_URL: source.WEB_APP_URL || undefined,
   };
 }
