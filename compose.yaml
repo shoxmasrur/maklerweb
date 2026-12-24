@@ -33,7 +33,8 @@ services:
     command: ['--port', ':7070', 'posix', '/data']
     environment:
       ROOT_ACCESS_KEY: ijara
-      ROOT_SECRET_KEY: dev-secret-key
+      # Tunnel ochishdan oldin ildizdagi .env da tasodifiy qiymat bering: standart qiymat hammaga ma'lum.
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY:-dev-secret-key}
     ports: ['127.0.0.1:9100:7070']
     volumes: ['s3data:/data']
 
