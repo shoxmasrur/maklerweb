@@ -55,8 +55,8 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 - [ ] 3.1 (yuklash va ko'rsatma tayyor; Telegram ichida kamera bilan olish telefonda sinalmagan) Tayyor videoni yuklash va olish bo'yicha ko'rsatma (Telegram ichida kamera bilan olishni alohida sinash) (uy raqami va oila rasmlari haqida eslatma)
 - [ ] 3.2 BullMQ 3D navbati, qayta urinish
 - [ ] 3.3 3D holati, uy egasining tasdiqlashi yoki qayta olishi
-- [ ] 3.4 E'lon sahifasi: "3D ichida yurish" va "Haqiqiy video"
-- [ ] 3.5 Qidiruv (shahar, tuman, narx, xona) va xarita. Faqat mahalla ko'rinadi
+- [ ] 3.4 E'lon sahifasi: "Haqiqiy video" tayyor; "3D ichida yurish" 3D ulangach
+- [ ] 3.5 Qidiruv (shahar, tuman, narx, xona) tayyor, faqat mahallagacha ko'rinadi; xaritada ko'rsatish qolgan
 - [ ] 3.6 Testlar, 3D ishlamaydigan holat ham
 
 **Mezon:** 3D ishlamay qolsa ham video ochiladi.

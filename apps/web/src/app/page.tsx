@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Catalog from '../components/Catalog';
 import ListingView from '../components/ListingView';
 import Moderation from '../components/Moderation';
 import NewListing from '../components/NewListing';
@@ -19,6 +20,7 @@ export default function Home() {
   const [creating, setCreating] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
 
   const load = useCallback(async () => {
     setState({ step: 'loading' });
@@ -69,6 +71,8 @@ export default function Home() {
     return <NewListing api={api} t={t} onDone={done} onCancel={done} />;
   }
 
+  if (searching) return <Catalog api={api} t={t} onBack={() => setSearching(false)} />;
+
   if (opened) return <ListingView api={api} t={t} id={opened} onBack={() => { setOpened(null); void load(); }} />;
 
   if (reviewing) return <Moderation api={api} t={t} onBack={() => { setReviewing(false); void load(); }} />;
@@ -87,7 +91,8 @@ export default function Home() {
           {other === 'ru' ? 'Русский' : "O'zbekcha"}
         </button>
       </header>
-      <button onClick={() => setCreating(true)}>{t.addListing}</button>
+      <button onClick={() => setSearching(true)}>{t.search}</button>
+      <button className="plain" onClick={() => setCreating(true)}>{t.addListing}</button>
       {/* Tugma faqat ko'rsatish uchun: ruxsatni server har so'rovda tekshiradi. */}
       {user.role === 'moderator' && (
         <button className="plain" onClick={() => setReviewing(true)}>{t.review.title}</button>

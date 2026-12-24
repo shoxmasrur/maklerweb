@@ -39,6 +39,15 @@ export const createListing = z
 
 export const updateListing = z.strictObject(fields).partial().refine(point, { path: ['latitude'] });
 
+// Qidiruv: URL parametrlari matn bo'lib keladi.
+export const catalogQuery = z.strictObject({
+  city: text(100).optional(),
+  district: text(100).optional(),
+  rooms: z.coerce.number().int().min(1).max(20).optional(),
+  maxPrice: z.coerce.number().positive().max(999_999_999_999).optional(),
+  currency: z.enum(['UZS', 'USD']).optional(),
+});
+
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 

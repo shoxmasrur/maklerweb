@@ -193,3 +193,27 @@ test("faol e'longa rasm qo'shilsa, qayta tekshiruvga o'tadi va egasi uni to'liq 
   assert.equal(listing.photos.length, 1);
   assert.deepEqual(listing.videos, []);
 });
+
+test("qidiruvda faqat faol e'lon chiqadi, aniq manzil va egasi ko'rsatilmaydi", async () => {
+  const { id } = (await call('POST', '/listings', owner, {
+    ...base, mahalla: 'Qidiruv', latitude: 41.3, longitude: 69.2, cadastreNumber: '10:01',
+  })).body;
+  const found = async (query: string) =>
+    (await call('GET', `/catalog?${query}`, stranger)).body.find((l: { id: string }) => l.id === id);
+  assert.equal(await found(''), undefined);
+  assert.equal((await call('GET', `/catalog/${id}`, stranger)).status, 404);
+
+  await db.listing.update({ where: { id }, data: { status: 'active' } });
+  const card = await found('city=Toshkent&district=Yunusobod&rooms=2&maxPrice=300&currency=UZS');
+  assert.equal(card.own, false);
+  assert.equal(await found('rooms=3'), undefined);
+  assert.equal(await found('maxPrice=299'), undefined);
+  assert.equal(await found('currency=USD&maxPrice=1000'), undefined);
+  const details = (await call('GET', `/catalog/${id}`, stranger)).body;
+  for (const hidden of ['address', 'latitude', 'longitude', 'cadastreNumber', 'ownerId', 'owner']) {
+    assert.equal(hidden in card, false, hidden);
+    assert.equal(hidden in details, false, hidden);
+  }
+  assert.equal((await call('GET', '/catalog?status=draft', stranger)).status, 400);
+  assert.equal((await call('GET', '/catalog', 'soxta')).status, 401);
+});
