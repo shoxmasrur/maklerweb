@@ -1,4 +1,12 @@
-export type Env = { PORT: number; DATABASE_URL: string; REDIS_URL: string };
+export type Env = {
+  PORT: number;
+  DATABASE_URL: string;
+  REDIS_URL: string;
+  BOT_TOKEN: string;
+  WEBHOOK_SECRET: string;
+};
+
+export const ENV = Symbol('ENV');
 
 /** Sozlama yetishmasa yoki noto'g'ri bo'lsa, server ishga tushmaydi. */
 export function readEnv(source: Record<string, string | undefined>): Env {
@@ -18,6 +26,15 @@ export function readEnv(source: Record<string, string | undefined>): Env {
   const DATABASE_URL = url('DATABASE_URL', ['postgresql:', 'postgres:']);
   const REDIS_URL = url('REDIS_URL', ['redis:', 'rediss:']);
 
+  const text = (name: string, pattern: RegExp): string => {
+    const value = source[name] ?? '';
+    if (!pattern.test(value)) errors.push(`${name} yo'q yoki noto'g'ri`);
+    return value;
+  };
+  const BOT_TOKEN = text('BOT_TOKEN', /^\d+:[\w-]+$/);
+  // Telegram secret_token uchun ruxsat etilgan belgilar.
+  const WEBHOOK_SECRET = text('WEBHOOK_SECRET', /^[\w-]{16,256}$/);
+
   if (errors.length) throw new Error(errors.join('; '));
-  return { PORT, DATABASE_URL, REDIS_URL };
+  return { PORT, DATABASE_URL, REDIS_URL, BOT_TOKEN, WEBHOOK_SECRET };
 }

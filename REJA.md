@@ -39,7 +39,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 - [x] 2.1 NestJS skeleti, PostgreSQL, Redis (lokal), `.env` tekshiruvi
 - [x] 2.2 Prisma sxemasi. TZ'ga qo'shimcha: `User.role` (moderator), kadastr raqami, egalik hujjati
 - [ ] 2.3 (siz) @BotFather'da bot ochish; Mini App uchun HTTPS manzil
-- [ ] 2.4 Telegram `initData` ni serverda tekshirib kirish, telefonni kontakt ulashish orqali olish, sessiya, limitlar
+- [x] 2.4 Telegram `initData` ni serverda tekshirib kirish, telefonni kontakt ulashish orqali olish, sessiya, limitlar (haqiqiy bot bilan 2.3 dan keyin sinaladi: imzo va webhook'ni ro'yxatdan o'tkazish)
 - [ ] 2.5 Ruxsatlar (egalik va rol), AuditLog
 - [ ] 2.6 S3 xotira: video, 3D va hujjatlar alohida
 - [ ] 2.7 E'lon yaratish va tahrirlash API, rasm yuklash

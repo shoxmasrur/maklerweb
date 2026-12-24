@@ -1,29 +1,34 @@
 import { Inject, Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { Redis } from 'ioredis';
-import pg from 'pg';
-import type { Env } from './env.js';
+import { AuthController } from './auth/auth.controller.js';
+import { AuthGuard, Sessions } from './auth/session.js';
+import { ENV, type Env } from './env.js';
+import { PrismaClient } from './generated/prisma/client.js';
 import { HealthController } from './health.controller.js';
+import { WebhookController } from './telegram/webhook.controller.js';
 
 @Module({})
 export class AppModule implements OnApplicationShutdown {
   constructor(
-    @Inject(pg.Pool) private readonly db: pg.Pool,
+    @Inject(PrismaClient) private readonly db: PrismaClient,
     @Inject(Redis) private readonly redis: Redis,
   ) {}
 
   static register(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController],
+      controllers: [HealthController, AuthController, WebhookController],
       providers: [
+        Sessions,
+        AuthGuard,
+        { provide: ENV, useValue: env },
         {
-          provide: pg.Pool,
-          useFactory: () => {
-            const pool = new pg.Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 2000 });
-            // Bo'sh turgan ulanish uzilsa, jarayon yiqilmasin.
-            pool.on('error', (error) => console.error('PostgreSQL:', error.message));
-            return pool;
-          },
+          provide: PrismaClient,
+          useFactory: () =>
+            new PrismaClient({
+              adapter: new PrismaPg({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 2000 }),
+            }),
         },
         {
           provide: Redis,
@@ -38,7 +43,7 @@ export class AppModule implements OnApplicationShutdown {
   }
 
   async onApplicationShutdown() {
-    await this.db.end();
+    await this.db.$disconnect();
     this.redis.disconnect();
   }
 }

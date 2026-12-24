@@ -1,0 +1,46 @@
+import { Body, Controller, Get, HttpCode, Inject, Ip, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { ENV, type Env } from '../env.js';
+import { PrismaClient, type User } from '../generated/prisma/client.js';
+import { verifyInitData } from './init-data.js';
+import { AuthGuard, Sessions, type AuthRequest } from './session.js';
+
+// telegramId (BigInt) va ichki maydonlar javobga chiqmaydi.
+const profile = ({ id, name, phone, role, locale }: User) => ({ id, name, phone, role, locale });
+
+@Controller()
+export class AuthController {
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    @Inject(PrismaClient) private readonly db: PrismaClient,
+    @Inject(Sessions) private readonly sessions: Sessions,
+  ) {}
+
+  @Post('auth/telegram')
+  @HttpCode(200)
+  async login(@Body() body: { initData?: unknown } | undefined, @Ip() ip: string) {
+    await this.sessions.limit(`auth:${ip}`, 30, 60);
+
+    const initData = body?.initData;
+    const telegram = typeof initData === 'string' ? verifyInitData(initData, this.env.BOT_TOKEN) : null;
+    if (!telegram) throw new UnauthorizedException();
+
+    const user = await this.db.user.upsert({
+      where: { telegramId: BigInt(telegram.id) },
+      create: {
+        telegramId: BigInt(telegram.id),
+        name: telegram.name,
+        locale: telegram.languageCode === 'ru' ? 'ru' : 'uz',
+      },
+      update: { name: telegram.name },
+    });
+    return { token: await this.sessions.create(user.id), user: profile(user) };
+  }
+
+  @Get('me')
+  @UseGuards(AuthGuard)
+  async me(@Req() request: AuthRequest) {
+    const user = await this.db.user.findUnique({ where: { id: request.userId! } });
+    if (!user) throw new UnauthorizedException();
+    return profile(user);
+  }
+}
