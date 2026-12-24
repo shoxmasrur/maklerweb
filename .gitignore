@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# Sinov videolari va 3D natijalari (shaxsiy ma'lumot bo'lishi mumkin)
+*.mp4
+*.mov
+tools/kiri-sinov/videolar/
+tools/kiri-sinov/natijalar/

@@ -1,0 +1,110 @@
+# Ish rejasi: Maklersiz ijara ilovasi
+
+Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
+
+**Ishlash tartibi**
+- Ishlar yuqoridan pastga bajariladi. Bosqich mezoni bajarilmaguncha keyingisi boshlanmaydi.
+- Ish tekshirilgandan keyingina `[x]` qo'yiladi.
+- **(siz)** belgisi: foydalanuvchi bajaradi yoki hal qiladi.
+
+## 0-bosqich. Tayyorgarlik
+
+- [x] 0.1 3D sinovi: 2 ta kvartira to'liq, bepul kreditlar bilan
+- [x] 0.2 Moderator paneli web'da bo'ladi
+- [x] 0.3 Git ochish, `.gitignore` (`.env`, videolar)
+- [x] 0.4 Monorepo tuzilishi: `apps/api`, `apps/mobile`, `apps/admin` (web), `packages/shared`
+
+## 1-bosqich. 3D sinovi
+
+- [ ] 1.1 (siz) KIRI Engine akkaunti va API kalit
+- [x] 1.2 KIRI API hujjatini o'qish: narx, limitlar, natija formati
+- [x] 1.3 Video olish yo'riqnomasi: [docs/3d-sinov.md](docs/3d-sinov.md)
+- [ ] 1.4 (siz) 2 ta kvartira videosi, jami 10 xonagacha (3 daqiqagacha, 1920×1080; egasining roziligi bilan)
+- [ ] 1.5 Skript: videoni yuborish, holatni kutish, natijani yuklab olish (`tools/kiri-sinov`, yozilgan; haqiqiy API bilan sinalmagan)
+- [ ] 1.6 Gaussian splatting natijasini brauzerda va telefonda ochib ko'rish
+- [ ] 1.7 Hisobot: sifat, oyna va oq devor xatolari, vaqt, narx
+
+**TZ mezoni:** 10 tadan kamida 7 tasida xonalar bo'ylab erkin yurish mumkin.
+2 kvartira dastlabki sinov, xolos: 2-bosqichga o'tishdan oldin natijani ko'rib qaror qilamiz.
+
+## 2-bosqich. Asos (FR-01, FR-02, FR-12)
+
+- [ ] 2.1 NestJS skeleti, PostgreSQL, Redis (lokal), `.env` tekshiruvi
+- [ ] 2.2 Prisma sxemasi. TZ'ga qo'shimcha: `User.role` (moderator), kadastr raqami, egalik hujjati
+- [ ] 2.3 (siz) SMS provayderini tanlash
+- [ ] 2.4 SMS kod bilan kirish, sessiya, limitlar
+- [ ] 2.5 Ruxsatlar (egalik va rol), AuditLog
+- [ ] 2.6 S3 xotira: video, 3D va hujjatlar alohida
+- [ ] 2.7 E'lon yaratish va tahrirlash API, rasm yuklash
+- [ ] 2.8 Moderator paneli: e'lon, egalik va shikoyatlar
+- [ ] 2.9 Expo skeleti, o'zbek va rus tili, kirish ekranlari
+- [ ] 2.10 E'lon yaratish ekranlari
+- [ ] 2.11 Testlar: kirish, ruxsatlar, e'lon
+
+**Mezon:** uy egasi telefondan e'lon joylay oladi.
+
+## 3-bosqich. Uyni ko'rish (FR-03, FR-05, FR-06)
+
+- [ ] 3.1 Ilova ichida ko'rsatmali video olish (uy raqami va oila rasmlari haqida eslatma)
+- [ ] 3.2 BullMQ 3D navbati, qayta urinish
+- [ ] 3.3 3D holati, uy egasining tasdiqlashi yoki qayta olishi
+- [ ] 3.4 E'lon sahifasi: "3D ichida yurish" va "Haqiqiy video"
+- [ ] 3.5 Qidiruv (shahar, tuman, narx, xona) va xarita. Faqat mahalla ko'rinadi
+- [ ] 3.6 Testlar, 3D ishlamaydigan holat ham
+
+**Mezon:** 3D ishlamay qolsa ham video ochiladi.
+
+## 4-bosqich. AI suhbat (FR-04, FR-07)
+
+- [ ] 4.1 (siz) AI model provayderi va byudjeti
+- [ ] 4.2 Talabdan savol tuzish (yozma va ovoz), qat'iy JSON tekshiruvi
+- [ ] 4.3 Uy egasi savollarni tahrirlab tasdiqlaydi
+- [ ] 4.4 Taqiqlangan mavzular filtri (millat, din, sog'liq, siyosat)
+- [ ] 4.5 Telefon va hujjat raqamini AI'ga yuborishdan oldin yashirish
+- [ ] 4.6 Chat: AI o'zini tanishtiradi, noma'lum savolni uy egasiga yuboradi
+- [ ] 4.7 Kartochka: mos / mos emas / noaniq, manba, to'liq suhbat. Mos kelmaganlar ham ko'rinadi
+- [ ] 4.8 Push xabarlar (har bir holat o'zgarganda)
+- [ ] 4.9 20 ta sinov suhbati (o'zbek va rus)
+
+**Mezon:** 20 ta suhbatda AI javob to'qimaydi va hech kimni rad etmaydi.
+
+## 5-bosqich. Tanlash (FR-08, FR-09, FR-10)
+
+- [ ] 5.1 Ariza holatlari bitta joyda (state machine)
+- [ ] 5.2 Kartochkalarni solishtirish, maqullash, rad etish
+- [ ] 5.3 Rozilik ekrani va hujjat yuklash
+- [ ] 5.4 Hujjatga qisqa muddatli havola, har ochilish AuditLog'ga
+- [ ] 5.5 30 kundan keyin avtomatik o'chirish (`cancelled` ham kirsin)
+- [ ] 5.6 Uchrashuv vaqtini kelishish, keyin raqam va manzil ochiladi
+- [ ] 5.7 Testlar: ruxsatlar va holat o'tishlari
+
+**Mezon:** maqullanmagan nomzoddan hujjat so'ralmaydi.
+
+## 6-bosqich. Yakun (FR-11)
+
+- [ ] 6.1 "Uyni ko'rmaguncha pul bermang" ogohlantirishi
+- [ ] 6.2 "Pulni oldim": summa, sana, davr
+- [ ] 6.3 E'lonni yopish, qolgan nomzodlarga xabar
+- [ ] 6.4 ijara.soliq.uz'ga yo'naltirish, "Keyinroq" bosilganda jarima eslatmasi
+- [ ] 6.5 To'liq E2E test (9 qadam)
+
+**Mezon:** e'lon yopiladi, boshqa nomzodlarga xabar boradi.
+
+## 7-bosqich. Haqiqiy sinov
+
+- [ ] 7.1 (siz) Yurist xulosasi (shaxsiy ma'lumotlar)
+- [ ] 7.2 Xavfsizlik tekshiruvi
+- [ ] 7.3 Server, zaxira nusxa, monitoring
+- [ ] 7.4 Android va iOS sinov build'lari
+- [ ] 7.5 (siz) Bitta shaharda 10 ta uy egasi
+
+**Mezon:** kamida 3 ta uy maklersiz ijaraga beriladi.
+
+## Ochiq savollar (siz)
+
+| Savol | Qachongacha kerak |
+|---|---|
+| Uy egasi hujjatning o'zini ko'radimi yoki faqat belgini? | 5-bosqich |
+| Ijarachi ham "Pul berdim" deb belgilaydimi? | 6-bosqich |
+| Daromad modeli va 3D xarajatini kim to'laydi? | 7-bosqich |
+| Birinchi shahar | 7-bosqich |
