@@ -239,3 +239,9 @@ dd {
 button.item .line {
   display: block;
 }
+
+.steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+}

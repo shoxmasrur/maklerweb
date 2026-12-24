@@ -6,7 +6,10 @@ Bu TZ mezoni (10 tadan 7 ta) o'rniga o'tmaydi: natija yaxshi bo'lsa, to'liq sino
 Ro'yxatdan o'tganda 10 bepul kredit beriladi, har skan 1 kredit. Ikki kvartirada xonalar
 (oshxona va hammom bilan) jami 10 tadan oshmasin. 10 ta bo'lsa, qayta olishga zaxira qolmaydi.
 
-## Video olish (har xona alohida)
+## Video olish (butun kvartira, bitta video)
+
+Qaror (2026-12-24): uy egasi bitta video yuklaydi. Quyidagi bandlardagi "xona" o'rniga butun kvartira tushuniladi:
+kirish eshigidan boshlab hamma xonaga kirib, boshlagan joyga qaytiladi. Bunday videodan 3D sifati hali sinalmagan.
 
 - Egasining roziligini oling.
 - Uy raqami, oila rasmlari, hujjatlar va odamlar kadrga tushmasin.

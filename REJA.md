@@ -61,6 +61,16 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 
 **Mezon:** 3D ishlamay qolsa ham video ochiladi.
 
+## Mahsulot oqimi (2026-12-24 da aniqlashtirilgan, TZ'dan farqli joylari bor)
+
+1. Uy egasi butun kvartira bo'ylab **bitta video** yuklaydi (olish ko'rsatmasi ilovada).
+2. Qanday ijarachi xohlashini **yozadi yoki ovoz bilan aytadi** (STT: nai.uz).
+3. AI shundan savollar tuzadi, uy egasi tasdiqlaydi.
+4. AI uyni olmoqchi bo'lgan har bir odam bilan **alohida** suhbat qiladi. Ma'lumotlar aralashmaydi.
+5. Uy egasiga: talablarga necha foiz mos va nimalar to'g'ri kelmaydi. Qarorni uy egasi qabul qiladi.
+6. Uy egasi tasdiqlasa, ijarachiga xabar va **uy egasining telefon raqami** boradi (TZ'da: uchrashuv kelishilgandan keyin edi).
+7. Ular telefonda kelishadi. Keyin bot uy egasidan so'raydi: kelishdingizmi, uyga odam qo'yildimi.
+
 ## 4-bosqich. AI suhbat (FR-04, FR-07)
 
 - [ ] 4.1 (siz) AI model provayderi va byudjeti

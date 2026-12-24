@@ -109,7 +109,7 @@ export default function Moderation({ api, t, onBack }: Props) {
               )}
               {item.videos.map((video) => (
                 <figure key={video.url}>
-                  <figcaption className="hint">{video.room}</figcaption>
+                  {video.room && <figcaption className="hint">{video.room}</figcaption>}
                   <video src={viaSite(video.url)} controls playsInline preload="metadata" />
                 </figure>
               ))}

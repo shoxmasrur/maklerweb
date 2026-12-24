@@ -1,4 +1,4 @@
-// Xona videosi: 1) havola olish, 2) xotiraga to'g'ridan-to'g'ri yuklash, 3) tekshirish va tozalash.
+// Kvartira videosi (bitta, hamma xonalar bo'ylab): 1) havola olish, 2) xotiraga to'g'ridan-to'g'ri yuklash, 3) tekshirish va tozalash.
 import {
   BadRequestException,
   Body,
@@ -24,7 +24,7 @@ import { Storage } from '../storage/storage.js';
 import { parse, videoConfirmRequest, videoUploadRequest } from './input.js';
 import { checkVideo, cleanVideo } from './video.js';
 
-const MAX_VIDEOS = 10;
+const MAX_VIDEOS = 1;
 
 @Controller('listings/:listingId/videos')
 @UseGuards(AuthGuard)
@@ -50,7 +50,7 @@ export class VideosController {
   async confirm(@Req() request: AuthRequest, @Param('listingId') listingId: string, @Body() body: unknown) {
     await this.editable(request, listingId);
     await this.hasRoom(listingId);
-    const { key, room } = parse(videoConfirmRequest, body);
+    const { key } = parse(videoConfirmRequest, body);
     const [folder, owner, name, ...rest] = key.split('/');
     if (folder !== 'uploads' || owner !== listingId || !/^[0-9a-f-]{36}$/.test(name ?? '') || rest.length) {
       throw new BadRequestException("Noto'g'ri kalit");
@@ -70,10 +70,10 @@ export class VideosController {
 
       const fileKey = `listings/${listingId}/${randomUUID()}.mp4`;
       await this.storage.putFile('media', fileKey, clean, 'video/mp4');
-      const media = await this.db.media.create({ data: { listingId, type: 'video', room, fileKey } });
+      const media = await this.db.media.create({ data: { listingId, type: 'video', fileKey } });
       await this.storage.delete('media', key);
       await this.remoderate(listingId);
-      return { id: media.id, room: media.room, url: await this.storage.downloadUrl('media', fileKey) };
+      return { id: media.id, url: await this.storage.downloadUrl('media', fileKey) };
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -104,7 +104,7 @@ export class VideosController {
 
   private async hasRoom(listingId: string): Promise<void> {
     if ((await this.db.media.count({ where: { listingId, type: 'video' } })) >= MAX_VIDEOS) {
-      throw new ConflictException(`Ko'pi bilan ${MAX_VIDEOS} ta video`);
+      throw new ConflictException("Video allaqachon bor: avval uni o'chiring");
     }
   }
 }

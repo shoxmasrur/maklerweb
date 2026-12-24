@@ -109,7 +109,7 @@ export default function Catalog({ api, t, onBack }: Props) {
         )}
         {details.videos.map((video) => (
           <figure key={video.id}>
-            <figcaption className="hint">{video.room}</figcaption>
+            {video.room && <figcaption className="hint">{video.room}</figcaption>}
             <video src={viaSite(video.url)} controls playsInline preload="metadata" />
           </figure>
         ))}

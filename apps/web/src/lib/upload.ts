@@ -71,10 +71,8 @@ export async function uploadPhoto(api: Api, listingId: string, file: File): Prom
   await send(api, `/listings/${listingId}/photos`, await shrink(file));
 }
 
-export async function uploadVideo(
-  api: Api, listingId: string, file: File, room: string, onProgress: Progress,
-): Promise<void> {
+export async function uploadVideo(api: Api, listingId: string, file: File, onProgress: Progress): Promise<void> {
   // Ba'zi telefonlar tur bermaydi: nomidan aniqlanadi. Mazmunni server tekshiradi.
   const type = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4');
-  await send(api, `/listings/${listingId}/videos`, new Blob([file], { type }), { room }, onProgress);
+  await send(api, `/listings/${listingId}/videos`, new Blob([file], { type }), {}, onProgress);
 }

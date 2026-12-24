@@ -159,14 +159,13 @@ test("video qabul qilinadi, GPS va ovoz o'chiriladi; yaroqsizi rad etiladi", asy
       const link = (await call('POST', `${path}/upload-url`, owner, { contentType, size: file.length })).body;
       const put = await fetch(link.url, { method: 'PUT', body: new Uint8Array(file), headers: { 'content-type': contentType } });
       assert.equal(put.status, 200);
-      return call('POST', path, owner, { key: link.key, room: 'Oshxona' });
+      return call('POST', path, owner, { key: link.key });
     };
 
     const original = make('a.mp4', '640x360');
     assert.ok(original.includes('+41.3111'));
     const saved = await send(original);
     assert.equal(saved.status, 201);
-    assert.equal(saved.body.room, 'Oshxona');
     const stored = Buffer.from(await (await fetch(saved.body.url)).arrayBuffer());
     assert.equal(stored.includes('+41.3111'), false);
     const result = join(directory, 'natija.mp4');
@@ -174,10 +173,14 @@ test("video qabul qilinadi, GPS va ovoz o'chiriladi; yaroqsizi rad etiladi", asy
     const streams = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', result]);
     assert.equal(streams.toString().trim(), 'video');
 
-    assert.equal((await send(make('b.mp4', '2560x1440'))).status, 400);
-    assert.equal((await send(Buffer.from('#EXTM3U\nbu video emas'))).status, 400);
+    // Bitta e'londa bitta video.
+    const second = await call('POST', `${path}/upload-url`, owner, { contentType: 'video/mp4', size: 10 });
+    assert.equal(second.status, 409);
     assert.equal((await call('DELETE', `${path}/${saved.body.id}`, stranger)).status, 404);
     assert.equal((await call('DELETE', `${path}/${saved.body.id}`)).status, 204);
+
+    assert.equal((await send(make('b.mp4', '2560x1440'))).status, 400);
+    assert.equal((await send(Buffer.from('#EXTM3U\nbu video emas'))).status, 400);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

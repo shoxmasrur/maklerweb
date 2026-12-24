@@ -81,7 +81,7 @@ export default function ListingView({ api, t, id, onBack }: Props) {
           <h2>{t.videoTitle} · {listing.videos.length}</h2>
           {listing.videos.map((video) => (
             <figure key={video.id}>
-              <figcaption className="hint">{video.room}</figcaption>
+              {video.room && <figcaption className="hint">{video.room}</figcaption>}
               <video src={viaSite(video.url)} controls playsInline preload="metadata" />
             </figure>
           ))}

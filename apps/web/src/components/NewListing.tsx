@@ -9,10 +9,7 @@ import { uploadPhoto, uploadVideo, UploadError, viaSite } from '../lib/upload';
 import MapPicker, { type Point } from './MapPicker';
 
 const MAX_PHOTOS = 30;
-const MAX_VIDEOS = 10;
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
-// Bazaga shu nomlar yoziladi; ekranda tanlangan tildagi nomi ko'rsatiladi (tartib bir xil).
-const ROOMS = ['Mehmonxona', 'Yotoqxona', 'Oshxona', 'Hammom', 'Dahliz', 'Boshqa'];
 
 type Props = {
   api: Api;
@@ -33,8 +30,7 @@ export default function NewListing({ api, t, listing, onDone, onCancel }: Props)
   );
   const [mapOpen, setMapOpen] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
-  const [videos, setVideos] = useState<{ file: File; room: number }[]>([]);
-  const [room, setRoom] = useState(0);
+  const [video, setVideo] = useState<File | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   // Xatodan keyin qayta yuborilganda ikkinchi e'lon yaratilmaydi va yuklangan rasm takrorlanmaydi.
@@ -89,13 +85,11 @@ export default function NewListing({ api, t, listing, onDone, onCancel }: Props)
         await uploadPhoto(api, created.current, file);
         uploaded.current.add(file);
       }
-      const clips = videos.filter((video) => !uploaded.current.has(video.file));
-      for (const [index, video] of clips.entries()) {
-        const label = `${t.uploadingVideo} ${index + 1}/${clips.length}`;
-        setBusy(label);
-        await uploadVideo(api, created.current, video.file, ROOMS[video.room]!, (percent) =>
-          setBusy(percent < 100 ? `${label} · ${percent}%` : t.checkingVideo));
-        uploaded.current.add(video.file);
+      if (video && !uploaded.current.has(video)) {
+        setBusy(t.uploadingVideo);
+        await uploadVideo(api, created.current, video, (percent) =>
+          setBusy(percent < 100 ? `${t.uploadingVideo} · ${percent}%` : t.checkingVideo));
+        uploaded.current.add(video);
       }
       // Tekshiruvdagi yoki faol e'lon qayta yuborilmaydi: server o'zi kerakli holatga o'tkazadi.
       if (!listing || listing.status === 'draft' || listing.status === 'rejected') {
@@ -193,51 +187,33 @@ export default function NewListing({ api, t, listing, onDone, onCancel }: Props)
 
         <fieldset>
           <legend>{t.videos}</legend>
-          <p className="hint">{t.videoHint}</p>
-          <div className="row">
-            <label className="grow">
-              {t.room}
-              <select value={room} onChange={(event) => setRoom(Number(event.target.value))}>
-                {t.roomNames.map((name, index) => <option key={name} value={index}>{name}</option>)}
-              </select>
-            </label>
-            <label className="grow">
+          <ol className="hint steps">
+            {t.videoSteps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+          {saved.videos.map((item) => (
+            <div className="card row" key={item.id}>
+              <span>✓ {t.videoTitle}</span>
+              <button type="button" className="plain" disabled={!!busy}
+                onClick={() => void removeSaved('videos', item.id)}>{t.remove}</button>
+            </div>
+          ))}
+          {saved.videos.length === 0 && (
+            <label>
               {t.addVideo}
-              <input type="file" accept="video/mp4,video/quicktime" disabled={!!busy || videos.length >= MAX_VIDEOS}
+              <input type="file" accept="video/mp4,video/quicktime" disabled={!!busy}
                 onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (!file) return;
-                  if (file.size > MAX_VIDEO_BYTES) return setError(t.videoTooBig);
+                  const file = event.target.files?.[0] ?? null;
+                  if (file && file.size > MAX_VIDEO_BYTES) {
+                    event.target.value = '';
+                    setVideo(null);
+                    return setError(t.videoTooBig);
+                  }
                   setError('');
-                  setVideos((list) => [...list, { file, room }]);
+                  setVideo(file);
                 }} />
             </label>
-          </div>
-          {saved.videos.length > 0 && (
-            <ul>
-              {saved.videos.map((video) => (
-                <li className="card row" key={video.id}>
-                  <span>✓ {video.room}</span>
-                  <button type="button" className="plain" disabled={!!busy}
-                    onClick={() => void removeSaved('videos', video.id)}>{t.remove}</button>
-                </li>
-              ))}
-            </ul>
           )}
-          {videos.length > 0 && (
-            <ul>
-              {videos.map((video, index) => (
-                <li className="card row" key={index}>
-                  <span>{t.roomNames[video.room]} · {Math.ceil(video.file.size / 1048576)} MB</span>
-                  <button type="button" className="plain" disabled={!!busy || uploaded.current.has(video.file)}
-                    onClick={() => setVideos((list) => list.filter((item) => item !== video))}>
-                    {t.remove}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          {video && <p className="hint">{Math.ceil(video.size / 1048576)} MB</p>}
         </fieldset>
 
         <details>
