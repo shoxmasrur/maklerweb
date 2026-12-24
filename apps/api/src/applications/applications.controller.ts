@@ -22,6 +22,7 @@ import { Access } from '../access/access.js';
 import { Interviewer, isForbidden, redact, type Language } from '../ai/interviewer.js';
 import { Transcriber } from '../ai/transcriber.js';
 import { AuthGuard, Sessions, type AuthRequest } from '../auth/session.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { parse } from '../listings/input.js';
 import { Notifier } from '../telegram/notifier.js';
@@ -30,15 +31,32 @@ const generate = z.strictObject({ text: z.string().trim().min(10).max(2000) });
 const approveQuestions = z.strictObject({
   questions: z.array(z.strictObject({ id: z.string().max(40), text: z.string().trim().min(3).max(300) })).max(10),
 });
-const apply = z.strictObject({
-  answers: z.array(z.strictObject({ questionId: z.string().max(40), value: z.string().trim().min(1).max(500) })).max(10),
-});
+const message = z.strictObject({ text: z.string().trim().min(1).max(500).optional() });
+const ownerAnswer = z.strictObject({ text: z.string().trim().min(1).max(500) });
 const movedIn = z.strictObject({ movedIn: z.boolean() });
 
 const WAITING = ['new', 'ready'] as const;
 const FOLLOW_UP_AFTER_MS = 24 * 3600 * 1000;
 const CHECK_EVERY_MS = 15 * 60 * 1000;
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+const MAX_TENANT_MESSAGES = 40;
+
+const CHAT = {
+  uz: {
+    greeting: "Assalomu alaykum! Men AI yordamchiman. Javoblaringiz uy egasiga ko'rsatiladi, qarorni uy egasi qabul qiladi. Uy haqida savolingiz bo'lsa, yozing. Telefon yoki hujjat raqamini yozmang.",
+    done: 'Rahmat! Javoblaringiz uy egasiga yuborildi.',
+    forwarded: 'Bu savolni uy egasiga yubordim, javobi shu yerga keladi.',
+    noQuestions: "Uy haqida savolingiz bo'lsa, yozing.",
+    fallback: 'Tushundim.',
+  },
+  ru: {
+    greeting: 'Здравствуйте! Я ИИ-помощник. Ваши ответы увидит владелец, решение принимает он. Если есть вопросы о жилье, напишите. Не пишите номера телефона и документов.',
+    done: 'Спасибо! Ваши ответы отправлены владельцу.',
+    forwarded: 'Я передал этот вопрос владельцу, ответ придёт сюда.',
+    noQuestions: 'Если есть вопросы о жилье, напишите.',
+    fallback: 'Понял.',
+  },
+};
 
 type Scored = { match: 'yes' | 'no' | 'unclear'; note: string; value: string; question: { text: string; order: number } };
 
@@ -88,6 +106,8 @@ function report(
   if (!hasPhone) lines.push(t.phone);
   return lines.join('\n');
 }
+
+type OpenListing = Prisma.ListingGetPayload<{ include: { owner: true } }>;
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -210,47 +230,32 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
 
   // --- Ijarachi ---
 
-  /** Faqat savol matni: uy egasining talabi (kutilgan javob) ko'rsatilmaydi. */
-  @Get('catalog/:listingId/questions')
-  async forTenant(@Req() request: AuthRequest, @Param('listingId') listingId: string) {
+  /** Suhbat tarixi. Uy egasining talabi (kutilgan javob) bu yerda ko'rinmaydi. */
+  @Get('catalog/:listingId/chat')
+  async history(@Req() request: AuthRequest, @Param('listingId') listingId: string) {
     await this.openListing(request.userId!, listingId);
-    const applied = await this.db.application.findUnique({
-      where: { listingId_tenantId: { listingId, tenantId: request.userId! } },
-      select: { status: true },
-    });
-    const questions = await this.approved(listingId);
-    return { applied: applied?.status ?? null, questions: questions.map(({ id, text }) => ({ id, text })) };
+    return this.chat(listingId, request.userId!);
   }
 
-  @Post('listings/:listingId/applications')
-  async apply(@Req() request: AuthRequest, @Param('listingId') listingId: string, @Body() body: unknown) {
+  /** Birinchi chaqiruv suhbatni boshlaydi (ariza ochiladi), keyingilari ijarachining xabari. */
+  @Post('catalog/:listingId/chat')
+  @HttpCode(200)
+  async say(@Req() request: AuthRequest, @Param('listingId') listingId: string, @Body() body: unknown) {
     const tenantId = request.userId!;
     const listing = await this.openListing(tenantId, listingId);
-    const { answers } = parse(apply, body);
-    const questions = await this.approved(listingId);
-    const given = new Map(answers.map((answer) => [answer.questionId, answer.value]));
-    if (given.size !== questions.length || questions.some((question) => !given.has(question.id))) {
-      throw new ConflictException("Savollar o'zgargan, qayta oching");
-    }
-    if (await this.db.application.findUnique({ where: { listingId_tenantId: { listingId, tenantId } } })) {
-      throw new ConflictException('Siz bu e\'longa ariza yuborgansiz');
-    }
-    await this.sessions.limit(`apply:${tenantId}`, 10, 3600);
+    const { text } = parse(message, body);
+    await this.sessions.limit(`chat:${tenantId}`, 60, 3600);
+    const { locale } = await this.db.user.findUniqueOrThrow({ where: { id: tenantId } });
+    // Ikki marta bosilganda bir xabar ikki marta ishlanmaydi.
+    await this.sessions.limit(`chat-turn:${tenantId}:${listingId}`, 1, 2);
 
-    // Avval ariza saqlanadi: AI javob bermasa ham yo'qolmaydi, hamma javob "noaniq" bo'lib turadi.
-    const application = await this.db.application.create({
-      data: {
-        listingId,
-        tenantId,
-        status: 'ready',
-        answers: {
-          create: questions.map(({ id }) => ({ questionId: id, value: given.get(id)!, match: 'unclear' as const })),
-        },
-      },
+    const application = await this.db.application.findUnique({
+      where: { listingId_tenantId: { listingId, tenantId } },
+      include: { messages: { orderBy: { id: 'asc' } }, answers: true },
     });
-    if (questions.length) await this.evaluate(application.id, listing.owner.locale);
-    await this.notifyOwner(application.id);
-    return { id: application.id };
+    if (!application) await this.start(listing, tenantId, locale);
+    else if (text) await this.turn(listing, application, text, locale);
+    return this.chat(listingId, tenantId);
   }
 
   @Get('applications/mine')
@@ -283,11 +288,15 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
       include: {
         tenant: { select: { name: true } },
         answers: { include: { question: { select: { text: true, order: true } } } },
+        messages: { select: { sender: true, text: true }, orderBy: { id: 'asc' } },
+        asked: { select: { id: true, text: true, answer: true }, orderBy: { id: 'asc' } },
       },
       orderBy: { id: 'asc' },
     });
     return applications
-      .map(({ id, status, summary, movedIn, tenant, answers }) => ({
+      .map(({ id, status, summary, movedIn, tenant, answers, messages, asked }) => ({
+        messages,
+        asked,
         id,
         status,
         summary,
@@ -300,6 +309,25 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
       }))
       // Hamma nomzod ko'rinadi: mos kelmaganlar oxirida.
       .sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1));
+  }
+
+  @Post('applications/:id/questions/:questionId')
+  @HttpCode(204)
+  async answer(
+    @Req() request: AuthRequest,
+    @Param('id') id: string,
+    @Param('questionId') questionId: string,
+    @Body() body: unknown,
+  ) {
+    const { tenant, listing } = await this.owned(request.userId!, id);
+    const { text } = parse(ownerAnswer, body);
+    const { count } = await this.db.listingQuestion.updateMany({
+      where: { id: questionId, applicationId: id, answer: null },
+      data: { answer: text },
+    });
+    if (!count) throw new ConflictException('Bu savolga javob berilgan');
+    await this.db.message.create({ data: { applicationId: id, sender: 'owner', text } });
+    await this.bot.send(tenant.telegramId, `${listing.district}, ${listing.mahalla}: uy egasi savolingizga javob berdi:\n${text}`);
   }
 
   @Post('applications/:id/approve')
@@ -352,6 +380,103 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     });
     for (const telegramId of others) {
       await this.bot.send(telegramId, `${listing.district}, ${listing.mahalla} dagi uy band bo'ldi.`);
+    }
+  }
+
+  private async chat(listingId: string, tenantId: string) {
+    const application = await this.db.application.findUnique({
+      where: { listingId_tenantId: { listingId, tenantId } },
+      select: { status: true, messages: { select: { sender: true, text: true }, orderBy: { id: 'asc' } } },
+    });
+    return { status: application?.status ?? null, messages: application?.messages ?? [] };
+  }
+
+  private async start(listing: OpenListing, tenantId: string, language: Language): Promise<void> {
+    const questions = await this.approved(listing.id);
+    const t = CHAT[language];
+    const first = questions[0]?.text ?? t.noQuestions;
+    const { id } = await this.db.application.create({
+      data: {
+        listingId: listing.id,
+        tenantId,
+        status: questions.length ? 'new' : 'ready',
+        messages: { create: { sender: 'ai', text: `${t.greeting}\n\n${first}` } },
+      },
+    });
+    if (!questions.length) await this.notifyOwner(id);
+  }
+
+  private async turn(
+    listing: OpenListing,
+    application: { id: string; status: string; messages: { sender: 'ai' | 'tenant' | 'owner'; text: string }[]; answers: { questionId: string }[] },
+    text: string,
+    language: Language,
+  ): Promise<void> {
+    const { id, status, messages } = application;
+    if (status === 'rejected' || status === 'cancelled') throw new ConflictException('Suhbat yopilgan');
+    if (messages.filter((m) => m.sender === 'tenant').length >= MAX_TENANT_MESSAGES) {
+      throw new ConflictException('Suhbat uzunligi chegaraga yetdi');
+    }
+    const answered = new Set(application.answers.map((a) => a.questionId));
+    const interviewing = status === 'new';
+    const pending = interviewing ? (await this.approved(listing.id)).filter((q) => !answered.has(q.id)) : [];
+    const known = await this.db.listingQuestion.findMany({
+      where: { application: { listingId: listing.id }, answer: { not: null } },
+      select: { text: true, answer: true },
+      orderBy: { id: 'desc' },
+      take: 30,
+    });
+
+    // AI javob bermasa, hech narsa saqlanmaydi: ijarachi xabarni qayta yuboradi.
+    const result = await this.ai.reply(
+      {
+        listing: {
+          narx: `${listing.price.toString()} ${listing.currency}`,
+          xona: listing.rooms,
+          tuman: listing.district,
+          mahalla: listing.mahalla,
+          eng_kam_muddat_oy: listing.minTerm,
+          jihozlar: listing.amenities,
+        },
+        pending: pending.map((q) => q.text),
+        known: known.map((q) => ({ question: q.text, answer: q.answer! })),
+        history: [...messages.slice(-20).map((m) => ({ from: m.sender, text: m.text })), { from: 'tenant' as const, text }],
+      },
+      language,
+    );
+
+    const t = CHAT[language];
+    const given = new Map(
+      result.answers.flatMap(({ id: index, value }) => {
+        const question = pending[index];
+        return question && value.trim() ? [[question.id, value.trim().slice(0, 500)] as const] : [];
+      }),
+    );
+    const next = pending.find((q) => !given.has(q.id));
+    const completed = interviewing && !next;
+    const reply = isForbidden(result.reply) ? '' : result.reply.trim();
+    const asked = result.ownerQuestion && !isForbidden(result.ownerQuestion) ? result.ownerQuestion.slice(0, 300) : null;
+    const parts = [reply, asked ? t.forwarded : '', completed ? t.done : (next?.text ?? '')].filter(Boolean);
+
+    await this.db.$transaction([
+      this.db.message.create({ data: { applicationId: id, sender: 'tenant', text } }),
+      this.db.message.create({ data: { applicationId: id, sender: 'ai', text: parts.join('\n\n') || t.fallback } }),
+      ...[...given].map(([questionId, value]) =>
+        this.db.answer.create({ data: { applicationId: id, questionId, value, match: 'unclear' } }),
+      ),
+      ...(asked ? [this.db.listingQuestion.create({ data: { applicationId: id, text: asked } })] : []),
+      ...(completed ? [this.db.application.update({ where: { id }, data: { status: 'ready' } })] : []),
+    ]);
+
+    if (asked) {
+      await this.bot.send(
+        listing.owner.telegramId,
+        `${listing.district}, ${listing.mahalla}: ijarachi savol berdi:\n${asked}\n\nJavobni ilovada e'loningizni ochib yozing.`,
+      );
+    }
+    if (completed) {
+      await this.evaluate(id, listing.owner.locale);
+      await this.notifyOwner(id);
     }
   }
 

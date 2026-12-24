@@ -228,6 +228,7 @@ model Application {
 
   answers      Answer[]
   messages     Message[]
+  asked        ListingQuestion[]
   documents    Document[]
   meetings     Meeting[]
   paymentMarks PaymentMark[]
@@ -331,4 +332,16 @@ model AuditLog {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([entityType, entityId])
+}
+
+// TZ+: ijarachining AI javob bera olmagan savoli; uy egasining javobi boshqa suhbatlarda ham ishlatiladi
+model ListingQuestion {
+  id            String      @id @default(uuid(7))
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  text          String
+  answer        String?
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([applicationId])
 }

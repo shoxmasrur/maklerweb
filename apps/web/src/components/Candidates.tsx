@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import { ApiError, type Api, type User } from '../lib/session';
+import { Messages, type Message } from './Apply';
 import VoiceButton from './VoiceButton';
 
 type Question = { id: string; text: string; approved: boolean; rule: string };
@@ -15,6 +16,8 @@ type Candidate = {
   summary: string | null;
   movedIn: boolean | null;
   percent: number | null;
+  messages: Message[];
+  asked: { id: string; text: string; answer: string | null }[];
   answers: { question: string; value: string; match: 'yes' | 'no' | 'unclear'; note: string }[];
 };
 
@@ -29,6 +32,7 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [phone, setPhone] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
+  const [replies, setReplies] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const c = t.hire;
   const base = `/listings/${listingId}`;
@@ -161,7 +165,26 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
             ))}
           </details>
 
-          {(candidate.status === 'new' || candidate.status === 'ready') && (
+          {candidate.messages.length > 0 && (
+            <details>
+              <summary>{c.chat}</summary>
+              <Messages list={candidate.messages} t={t} mine="owner" />
+            </details>
+          )}
+          {candidate.asked.filter((question) => question.answer === null).map((question) => (
+            <div className="stack" key={question.id}>
+              <p>{c.asked}: <strong>{question.text}</strong></p>
+              <textarea rows={2} maxLength={500} value={replies[question.id] ?? ''} aria-label={c.replyHint}
+                placeholder={c.replyHint}
+                onChange={(event) => setReplies((all) => ({ ...all, [question.id]: event.target.value }))} />
+              <button type="button" disabled={!!busy || !replies[question.id]?.trim()}
+                onClick={() => void decide(candidate.id, `questions/${question.id}`, { text: replies[question.id]!.trim() })}>
+                {c.reply}
+              </button>
+            </div>
+          ))}
+
+          {candidate.status === 'ready' && (
             <button type="button" disabled={!!busy || !phone} onClick={() => void decide(candidate.id, 'approve')}>
               {c.approve}
             </button>

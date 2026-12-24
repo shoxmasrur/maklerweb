@@ -1,58 +1,87 @@
 'use client';
 
-// Ijarachi uy egasi tasdiqlagan savollarga javob beradi.
-import { useEffect, useState, type FormEvent } from 'react';
+// Ijarachining AI yordamchi bilan suhbati: savollarga javob beradi va uy haqida so'raydi.
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import { ApiError, type Api } from '../lib/session';
 
-type Data = { applied: string | null; questions: { id: string; text: string }[] };
+export type Message = { sender: 'ai' | 'tenant' | 'owner'; text: string };
+type Chat = { status: string | null; messages: Message[] };
 type Props = { api: Api; t: (typeof texts)[Locale]; listingId: string };
 
+export function Messages({ list, t, mine }: { list: Message[]; t: Props['t']; mine: Message['sender'] }) {
+  return (
+    <div className="stack" aria-live="polite">
+      {list.map((message, index) => (
+        <p className={message.sender === mine ? 'bubble mine' : 'bubble'} key={index}>
+          <span className="hint">{t.hire.sender[message.sender]}</span>
+          <br />
+          {message.text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export default function Apply({ api, t, listingId }: Props) {
-  const [data, setData] = useState<Data | null>(null);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [chat, setChat] = useState<Chat | null>(null);
+  const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const c = t.hire;
+  const path = `/catalog/${listingId}/chat`;
+
+  const load = useCallback(() => api<Chat>(path).then(setChat), [api, path]);
 
   useEffect(() => {
-    void api<Data>(`/catalog/${listingId}/questions`).then(setData).catch(() => setError(t.failed));
-  }, [api, listingId, t.failed]);
+    void load().catch(() => setError(t.failed));
+    // Uy egasining javobi suhbat ochiq turganda ham ko'rinsin.
+    const timer = setInterval(() => void load().catch(() => undefined), 20_000);
+    return () => clearInterval(timer);
+  }, [load, t.failed]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function post(body: { text?: string }) {
     setBusy(true);
     setError('');
     try {
-      await api(`/listings/${listingId}/applications`, {
-        method: 'POST',
-        body: { answers: data!.questions.map(({ id }) => ({ questionId: id, value: answers[id]?.trim() ?? '' })) },
-      });
-      setSent(true);
+      setChat(await api<Chat>(path, { method: 'POST', body }));
+      setText('');
     } catch (failure) {
-      setError(failure instanceof ApiError && failure.status === 409 ? c.changed : t.sendFailed);
+      setError(failure instanceof ApiError && failure.status === 409 ? c.chatClosed : t.sendFailed);
     }
     setBusy(false);
   }
 
-  if (sent || data?.applied) return <p className="card" role="status">{c.sent}</p>;
-  if (!data) return error ? <p className="card error" role="alert">{error}</p> : null;
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (text.trim()) void post({ text: text.trim() });
+  }
+
+  if (!chat) return error ? <p className="card error" role="alert">{error}</p> : null;
+  const open = chat.status !== 'rejected' && chat.status !== 'cancelled';
 
   return (
-    <form className="card" onSubmit={(event) => void submit(event)}>
+    <div className="card stack">
       <strong>{c.apply}</strong>
-      {data.questions.length > 0 && <p className="hint">{c.intro}</p>}
-      {data.questions.map((question) => (
-        <label key={question.id}>
-          {question.text}
-          <textarea rows={2} required maxLength={500} value={answers[question.id] ?? ''}
-            onChange={(event) => setAnswers((all) => ({ ...all, [question.id]: event.target.value }))} />
-        </label>
-      ))}
-      <p className="hint">{c.noSecrets}</p>
+      {chat.status === null ? (
+        <>
+          <p className="hint">{c.intro}</p>
+          <button type="button" disabled={busy} onClick={() => void post({})}>{busy ? t.sending : c.chatStart}</button>
+        </>
+      ) : (
+        <>
+          <Messages list={chat.messages} t={t} mine="tenant" />
+          {busy && <p className="hint" role="status">{c.thinking}</p>}
+          {open && (
+            <form className="stack" onSubmit={submit}>
+              <textarea rows={2} maxLength={500} value={text} aria-label={c.chatPlaceholder}
+                placeholder={c.chatPlaceholder} onChange={(event) => setText(event.target.value)} />
+              <button type="submit" disabled={busy || !text.trim()}>{c.chatSend}</button>
+            </form>
+          )}
+        </>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>{busy ? t.sending : c.applySend}</button>
-    </form>
+    </div>
   );
 }

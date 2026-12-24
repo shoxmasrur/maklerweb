@@ -257,3 +257,17 @@ button.item .line {
   padding-left: 1.25rem;
   font-size: 0.875rem;
 }
+
+.bubble {
+  margin: 0;
+  max-width: 85%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: var(--bg);
+  white-space: pre-wrap;
+}
+
+.bubble.mine {
+  justify-self: end;
+  border: 1px solid var(--accent);
+}

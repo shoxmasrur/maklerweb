@@ -71,18 +71,18 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 6. Uy egasi tasdiqlasa, ijarachiga xabar va **uy egasining telefon raqami** boradi (TZ'da: uchrashuv kelishilgandan keyin edi).
 7. Ular telefonda kelishadi. Keyin bot uy egasidan so'raydi: kelishdingizmi, uyga odam qo'yildimi.
 
-> **Holat (2026-12-24):** 7 bandli oqimning birinchi varianti tayyor: AI savol tuzadi, uy egasi tasdiqlaydi, ijarachi bir shaklda javob beradi, AI foiz va izoh chiqaradi, tasdiqdan keyin raqam yuboriladi, bir kundan keyin natija so'raladi. Qolgani: ovozli kiritish (nai.uz), erkin suhbat va uy egasiga yuboriladigan savollar, hujjatlar.
+> **Holat (2026-12-24):** 7 bandli oqimning birinchi varianti tayyor: AI savol tuzadi, uy egasi tasdiqlaydi, ijarachi bir shaklda javob beradi, AI foiz va izoh chiqaradi, tasdiqdan keyin raqam yuboriladi, bir kundan keyin natija so'raladi. Ovozli kiritish va ijarachi bilan erkin suhbat ham tayyor. Qolgani: 20 ta sinov suhbati (4.9), hujjatlar.
 
 ## 4-bosqich. AI suhbat (FR-04, FR-07)
 
-- [ ] 4.1 (siz) AI model provayderi va byudjeti
-- [ ] 4.2 Talabdan savol tuzish (yozma va ovoz), qat'iy JSON tekshiruvi
-- [ ] 4.3 Uy egasi savollarni tahrirlab tasdiqlaydi
-- [ ] 4.4 Taqiqlangan mavzular filtri (millat, din, sog'liq, siyosat)
-- [ ] 4.5 Telefon va hujjat raqamini AI'ga yuborishdan oldin yashirish
-- [ ] 4.6 Chat: AI o'zini tanishtiradi, noma'lum savolni uy egasiga yuboradi
-- [ ] 4.7 Kartochka: mos / mos emas / noaniq, manba, to'liq suhbat. Mos kelmaganlar ham ko'rinadi
-- [ ] 4.8 Holat o'zgarganda bot orqali xabar
+- [x] 4.1 (siz) AI model provayderi: Anthropic (ovoz: nai.uz). Oylik byudjet chegarasi belgilanmagan
+- [x] 4.2 Talabdan savol tuzish (yozma va ovoz), qat'iy JSON tekshiruvi
+- [x] 4.3 Uy egasi savollarni tahrirlab tasdiqlaydi
+- [x] 4.4 Taqiqlangan mavzular filtri (millat, din, sog'liq, siyosat)
+- [x] 4.5 Telefon va hujjat raqamini AI'ga yuborishdan oldin yashirish
+- [x] 4.6 Chat: AI o'zini tanishtiradi, noma'lum savolni uy egasiga yuboradi
+- [x] 4.7 Kartochka: mos / mos emas / noaniq, manba, to'liq suhbat. Mos kelmaganlar ham ko'rinadi
+- [x] 4.8 Holat o'zgarganda bot orqali xabar
 - [ ] 4.9 20 ta sinov suhbati (o'zbek va rus)
 
 **Mezon:** 20 ta suhbatda AI javob to'qimaydi va hech kimni rad etmaydi.

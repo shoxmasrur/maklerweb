@@ -51,6 +51,9 @@ before(async () => {
     items: [{ rule: 'Oilali bo\'lsin', question: 'Oilalimisiz?' }, { rule: 'Chekmasin', question: 'Chekasizmi?' }],
     skipped: [],
   });
+  ai.reply = async (chat) => chat.history.at(-1)!.text.endsWith('?')
+    ? { answers: [], reply: '', ownerQuestion: 'Internet bormi?' }
+    : { answers: chat.pending.length ? [{ id: 0, value: chat.history.at(-1)!.text }] : [], reply: 'Tushunarli.', ownerQuestion: null };
   ai.evaluate = async (items) => {
     seenByAi.push(items.map((item) => item.answer));
     return {
@@ -73,7 +76,7 @@ before(async () => {
 after(async () => {
   const redis = app.get(Redis);
   const users = await db.user.findMany({ where: { telegramId: { in: telegramIds } } });
-  await redis.del(...users.flatMap((u) => [`limit:listing:${u.id}`, `limit:upload:${u.id}`, `limit:video:${u.id}`, `limit:ai-questions:${u.id}`, `limit:apply:${u.id}`, `limit:voice:${u.id}`]));
+  await redis.del(...users.flatMap((u) => [`limit:listing:${u.id}`, `limit:upload:${u.id}`, `limit:video:${u.id}`, `limit:ai-questions:${u.id}`, `limit:chat:${u.id}`, `limit:voice:${u.id}`]));
   await cleanup();
   await app.close();
 });
@@ -248,7 +251,6 @@ test("ariza: faqat tasdiqlangan savol beriladi, raqam tasdiqdan keyin ochiladi, 
   await db.listing.update({ where: { id }, data: { status: 'active' } });
   const draft = (await call('POST', `/listings/${id}/questions/generate`, owner, { text: 'Oilali va chekmaydigan odam' })).body;
   assert.equal(draft.questions.length, 2);
-  assert.deepEqual((await call('GET', `/catalog/${id}/questions`, stranger)).body.questions, []);
   assert.equal((await call('POST', `/listings/${id}/questions/generate`, stranger, { text: 'begona odam matni' })).status, 404);
 
   const speak = (token: string) => fetch(`${url}/listings/${id}/questions/voice`, {
@@ -261,15 +263,21 @@ test("ariza: faqat tasdiqlangan savol beriladi, raqam tasdiqdan keyin ochiladi, 
   assert.equal((await call('PUT', `/listings/${id}/questions`, owner, forbidden)).status, 400);
   const questions = draft.questions.map(({ id, text }: { id: string; text: string }) => ({ id, text }));
   assert.equal((await call('PUT', `/listings/${id}/questions`, owner, { questions })).status, 200);
-  const shown = (await call('GET', `/catalog/${id}/questions`, stranger)).body.questions;
-  assert.equal(shown.length, 2);
-  assert.equal('rule' in shown[0], false);
+  const say = async (body: object, token = stranger) => {
+    for (const key of await app.get(Redis).keys('limit:chat-turn:*')) await app.get(Redis).del(key);
+    return call('POST', `/catalog/${id}/chat`, token, body);
+  };
+  assert.equal((await say({}, owner)).status, 404);
+  const started = (await say({})).body;
+  assert.equal(started.status, 'new');
+  assert.match(started.messages[0].text, /AI yordamchiman[\s\S]*Oilalimisiz\?/);
+  assert.equal(JSON.stringify(started).includes('Oilali bo'), false);
 
-  const answers = [{ questionId: shown[0].id, value: 'ha' }, { questionId: shown[1].id, value: "yo'q" }];
-  assert.equal((await call('POST', `/listings/${id}/applications`, stranger, { answers: [] })).status, 409);
-  assert.equal((await call('POST', `/listings/${id}/applications`, owner, { answers })).status, 404);
-  assert.equal((await call('POST', `/listings/${id}/applications`, stranger, { answers })).status, 201);
-  assert.equal((await call('POST', `/listings/${id}/applications`, stranger, { answers })).status, 409);
+  const asked = (await say({ text: 'Internet bormi?' })).body;
+  assert.match(asked.messages.at(-1).text, /uy egasiga yubordim[\s\S]*Oilalimisiz\?/);
+  assert.match((await say({ text: 'ha' })).body.messages.at(-1).text, /Chekasizmi\?/);
+  assert.equal(seenByAi.length, 0);
+  assert.equal((await say({ text: "yo'q" })).body.status, 'ready');
   assert.deepEqual(seenByAi.at(-1), ['ha', "yo'q"]);
   const notice = sent.findLast((m) => m.telegramId === telegramIds[0])!.text;
   assert.match(notice, /Moslik: 50% \(2 dan 1\)/);
@@ -279,6 +287,12 @@ test("ariza: faqat tasdiqlangan savol beriladi, raqam tasdiqdan keyin ochiladi, 
   assert.equal((await call('GET', `/listings/${id}/applications`, stranger)).status, 404);
   const [candidate] = (await call('GET', `/listings/${id}/applications`)).body;
   assert.equal(candidate.percent, 50);
+  assert.equal(candidate.messages.length, 7);
+  const path = `/applications/${candidate.id}/questions/${candidate.asked[0].id}`;
+  assert.equal((await call('POST', path, stranger, { text: 'Bor' })).status, 404);
+  assert.equal((await call('POST', path, owner, { text: 'Bor' })).status, 204);
+  assert.equal((await call('POST', path, owner, { text: 'Yana' })).status, 409);
+  assert.deepEqual((await call('GET', `/catalog/${id}/chat`, stranger)).body.messages.at(-1), { sender: 'owner', text: 'Bor' });
   assert.equal('phone' in candidate, false);
 
   const mine = async () => (await call('GET', '/applications/mine', stranger)).body.find(
