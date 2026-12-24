@@ -4,7 +4,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import { ApiError, type Api } from '../lib/session';
-import { uploadPhoto, uploadVideo } from '../lib/upload';
+import { uploadPhoto, uploadVideo, UploadError } from '../lib/upload';
 import MapPicker, { type Point } from './MapPicker';
 
 const DISTRICTS = [
@@ -68,8 +68,10 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
       }
       const clips = videos.filter((video) => !uploaded.current.has(video.file));
       for (const [index, video] of clips.entries()) {
-        setBusy(`${t.uploadingVideo} ${index + 1}/${clips.length}`);
-        await uploadVideo(api, created.current, video.file, ROOMS[video.room]!);
+        const label = `${t.uploadingVideo} ${index + 1}/${clips.length}`;
+        setBusy(label);
+        await uploadVideo(api, created.current, video.file, ROOMS[video.room]!, (percent) =>
+          setBusy(percent < 100 ? `${label} · ${percent}%` : t.checkingVideo));
         uploaded.current.add(video.file);
       }
       await api(`/listings/${created.current}/submit`, { method: 'POST' });
@@ -79,7 +81,14 @@ export default function NewListing({ api, t, onDone, onCancel }: Props) {
       const names = fields.map((field) => t.fields[field as keyof typeof t.fields] ?? field);
       // Video rad etilsa, server sababini aytadi (uzunlik, o'lcham).
       const reason = failure instanceof ApiError ? failure.reason : '';
-      setError(names.length ? `${t.checkFields} ${names.join(', ')}` : reason || t.sendFailed);
+      // Sababi noma'lum bo'lsa ham kod ko'rsatiladi: nima bo'lganini aniqlash uchun.
+      let message = reason || t.sendFailed;
+      if (failure instanceof ApiError && !reason) message += ` (HTTP ${failure.status})`;
+      if (failure instanceof UploadError) {
+        const cause = failure.status === 413 ? t.fileTooBig : failure.status ? `HTTP ${failure.status}` : t.connectionLost;
+        message = `${t.uploadFailed} (${failure.megabytes} MB): ${cause}`;
+      }
+      setError(names.length ? `${t.checkFields} ${names.join(', ')}` : message);
       setBusy('');
     }
   }

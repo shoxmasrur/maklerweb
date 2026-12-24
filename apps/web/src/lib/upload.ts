@@ -5,6 +5,37 @@ const MAX_SIDE = 2560;
 // Lokal xotira manzili sayt orqali (/s3) ochiladi. Haqiqiy HTTPS S3'da bo'sh qoldiriladi.
 const LOCAL_STORAGE = process.env.NEXT_PUBLIC_S3_ORIGIN ?? '';
 
+/** Faylni xotiraga yuborishdagi xato. `status` 0 bo'lsa, javob umuman kelmagan. */
+export class UploadError extends Error {
+  status: number;
+  megabytes: number;
+  constructor(status: number, size: number) {
+    super(`upload ${status}`);
+    this.status = status;
+    this.megabytes = Math.ceil(size / 1048576);
+  }
+}
+
+type Progress = (percent: number) => void;
+
+// fetch yuklash foizini bermaydi, shuning uchun XMLHttpRequest.
+function put(url: string, blob: Blob, onProgress?: Progress): Promise<void> {
+  return new Promise((done, fail) => {
+    const request = new XMLHttpRequest();
+    request.open('PUT', url);
+    request.setRequestHeader('content-type', blob.type);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.floor((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) done();
+      else fail(new UploadError(request.status, blob.size));
+    };
+    request.onerror = () => fail(new UploadError(0, blob.size));
+    request.send(blob);
+  });
+}
+
 /** Kichraytirib bo'lmasa (brauzer formatni ochmasa), asl fayl qaytadi. */
 async function shrink(file: File): Promise<Blob> {
   try {
@@ -22,14 +53,15 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
-async function send(api: Api, path: string, blob: Blob, extra: Record<string, string> = {}): Promise<void> {
+async function send(
+  api: Api, path: string, blob: Blob, extra: Record<string, string> = {}, onProgress?: Progress,
+): Promise<void> {
   const { key, url } = await api<{ key: string; url: string }>(`${path}/upload-url`, {
     method: 'POST',
     body: { contentType: blob.type, size: blob.size },
   });
   const target = LOCAL_STORAGE ? url.replace(LOCAL_STORAGE, '/s3') : url;
-  const response = await fetch(target, { method: 'PUT', body: blob, headers: { 'content-type': blob.type } });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  await put(target, blob, onProgress);
   await api(path, { method: 'POST', body: { key, ...extra } });
 }
 
@@ -37,8 +69,10 @@ export async function uploadPhoto(api: Api, listingId: string, file: File): Prom
   await send(api, `/listings/${listingId}/photos`, await shrink(file));
 }
 
-export async function uploadVideo(api: Api, listingId: string, file: File, room: string): Promise<void> {
+export async function uploadVideo(
+  api: Api, listingId: string, file: File, room: string, onProgress: Progress,
+): Promise<void> {
   // Ba'zi telefonlar tur bermaydi: nomidan aniqlanadi. Mazmunni server tekshiradi.
   const type = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4');
-  await send(api, `/listings/${listingId}/videos`, new Blob([file], { type }), { room });
+  await send(api, `/listings/${listingId}/videos`, new Blob([file], { type }), { room }, onProgress);
 }
