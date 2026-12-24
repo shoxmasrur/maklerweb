@@ -28,14 +28,27 @@ export type Listing = {
 
 export type Api = <T>(path: string, init?: { method: string; body?: unknown }) => Promise<T>;
 
+export class ApiError extends Error {
+  status: number;
+  fields: string[];
+  constructor(status: number, fields: string[]) {
+    super(`HTTP ${status}`);
+    this.status = status;
+    this.fields = fields;
+  }
+}
+
 async function request<T>(path: string, token?: string, init?: { method: string; body?: unknown }): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method: init?.method ?? 'GET',
     headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()) as T;
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null)) as { fields?: string[] } | null;
+    throw new ApiError(response.status, error?.fields ?? []);
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 /** Telegram'dan tashqarida `null`. Token faqat xotirada: har ochilishda qayta kiriladi. */

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import NewListing from '../components/NewListing';
 import { texts, type Locale } from '../lib/i18n';
 import { deviceLocale, signIn, type Api, type Listing, type User } from '../lib/session';
 
@@ -13,6 +14,7 @@ type State =
 export default function Home() {
   const [state, setState] = useState<State>({ step: 'loading' });
   const [locale, setLocale] = useState<Locale>('uz');
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     setState({ step: 'loading' });
@@ -52,6 +54,17 @@ export default function Home() {
   const { user, api, listings } = state;
   const other: Locale = locale === 'uz' ? 'ru' : 'uz';
 
+  if (creating) {
+    const done = () => {
+      setCreating(false);
+      void api<Listing[]>('/listings/mine')
+        .then((fresh) => setState({ step: 'ready', user, api, listings: fresh }))
+        .catch(() => setState({ step: 'error' }));
+    };
+    // Bekor qilinganda ham ro'yxat yangilanadi: qoralama yaratilgan bo'lishi mumkin.
+    return <NewListing api={api} t={t} onDone={done} onCancel={done} />;
+  }
+
   async function switchLocale() {
     setLocale(other);
     // Saqlanmasa ham joriy oynada til o'zgaradi.
@@ -66,6 +79,7 @@ export default function Home() {
           {other === 'ru' ? 'Русский' : "O'zbekcha"}
         </button>
       </header>
+      <button onClick={() => setCreating(true)}>{t.addListing}</button>
       <h2>{t.myListings}</h2>
       {listings.length === 0 ? (
         <p className="card hint">{t.empty}</p>

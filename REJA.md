@@ -45,7 +45,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 - [x] 2.7 E'lon yaratish va tahrirlash API, rasm yuklash (metama'lumot o'chiriladi)
 - [ ] 2.8 Saytda moderator bo'limi: e'lon, egalik va shikoyatlar (API tayyor; sahifalar 2.9 dan keyin)
 - [x] 2.9 Next.js Mini App skeleti, Telegram mavzusi, o'zbek va rus tili, kirish (haqiqiy Telegram ichida sinalmagan: HTTPS kerak)
-- [ ] 2.10 E'lon yaratish sahifalari. Ixtiyoriy «Kartadan belgilash» tugmasi (`latitude`, `longitude`); aniq nuqta uchrashuvgacha boshqalarga ko'rsatilmaydi
+- [x] 2.10 E'lon yaratish sahifasi. «Kartadan belgilash» (OpenStreetMap + Leaflet); aniq nuqta uchrashuvgacha boshqalarga ko'rsatilmaydi. Tahrirlash sahifasi hali yo'q
 - [ ] 2.11 Testlar: kirish, ruxsatlar, e'lon
 
 **Mezon:** uy egasi telefondan e'lon joylay oladi.
