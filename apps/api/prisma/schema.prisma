@@ -162,9 +162,9 @@ model Media {
   id        String    @id @default(uuid(7))
   listingId String
   listing   Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  room      String
+  room      String    @default("") // rasm uchun xona so'ralmaydi
   type      MediaType
-  fileKey   String // TZ'dagi url: S3 kaliti, havola so'rov paytida yasaladi
+  fileKey   String    @unique // TZ'dagi url: S3 kaliti, havola so'rov paytida yasaladi
 
   @@index([listingId])
 }

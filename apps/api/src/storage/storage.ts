@@ -55,6 +55,21 @@ export class Storage {
     await this.client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   }
 
+  /** Obyekt yo'q bo'lsa `null`. */
+  async get(bucket: Bucket, key: string): Promise<Uint8Array | null> {
+    try {
+      const { Body } = await this.client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+      return Body ? await Body.transformToByteArray() : null;
+    } catch (error) {
+      if ((error as Error).name === 'NoSuchKey') return null;
+      throw error;
+    }
+  }
+
+  async put(bucket: Bucket, key: string, body: Uint8Array, contentType: string): Promise<void> {
+    await this.client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }));
+  }
+
   async createBuckets(): Promise<void> {
     for (const bucket of BUCKETS) {
       try {
