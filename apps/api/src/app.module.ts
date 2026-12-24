@@ -2,6 +2,8 @@ import { Inject, Module, type DynamicModule, type OnApplicationShutdown } from '
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Redis } from 'ioredis';
 import { Access, Audit, ModeratorGuard } from './access/access.js';
+import { Interviewer } from './ai/interviewer.js';
+import { ApplicationsController } from './applications/applications.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard, Sessions } from './auth/session.js';
 import { ENV, type Env } from './env.js';
@@ -15,6 +17,7 @@ import { CatalogController } from './listings/catalog.controller.js';
 import { PhotosController } from './listings/photos.controller.js';
 import { VideosController } from './listings/videos.controller.js';
 import { Storage } from './storage/storage.js';
+import { Notifier } from './telegram/notifier.js';
 import { WebhookController } from './telegram/webhook.controller.js';
 
 @Module({})
@@ -29,13 +32,16 @@ export class AppModule implements OnApplicationShutdown {
     return {
       module: AppModule,
       controllers: [HealthController, AuthController, WebhookController, ListingsController, PhotosController,
-        VideosController, CatalogController, OwnershipController, ComplaintsController, ModerationController],
+        VideosController, CatalogController, OwnershipController, ComplaintsController, ModerationController,
+        ApplicationsController],
       providers: [
         Sessions,
         AuthGuard,
         ModeratorGuard,
         Access,
         Audit,
+        { provide: Interviewer, useFactory: () => new Interviewer(env.ANTHROPIC_API_KEY) },
+        { provide: Notifier, useFactory: () => new Notifier(env.BOT_TOKEN) },
         { provide: ENV, useValue: env },
         { provide: Storage, useFactory: () => new Storage(env) },
         {

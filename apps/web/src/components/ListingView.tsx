@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import type { Api, ListingDetails } from '../lib/session';
 import { viaSite } from '../lib/upload';
+import Candidates from './Candidates';
 import NewListing from './NewListing';
 
 type Props = { api: Api; t: (typeof texts)[Locale]; id: string; onBack: () => void };
@@ -67,6 +68,11 @@ export default function ListingView({ api, t, id, onBack }: Props) {
           {listing.latitude !== null && (
             <a href={`https://www.openstreetmap.org/?mlat=${listing.latitude}&mlon=${listing.longitude}#map=17/${listing.latitude}/${listing.longitude}`}
               target="_blank" rel="noreferrer">{t.showOnMap}</a>
+          )}
+
+          {listing.status !== 'closed' && (
+            <Candidates api={api} t={t} listingId={listing.id}
+              onClosed={() => setListing({ ...listing, status: 'closed' })} />
           )}
 
           <h2>{t.photos} · {listing.photos.length}</h2>

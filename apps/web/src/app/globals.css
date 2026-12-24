@@ -114,7 +114,8 @@ fieldset {
 }
 
 input,
-select {
+select,
+textarea {
   width: 100%;
   min-height: 44px;
   padding: 0 0.75rem;
@@ -125,12 +126,18 @@ select {
   font: 16px system-ui, sans-serif;
 }
 
+textarea {
+  padding: 0.6rem 0.75rem;
+  resize: vertical;
+}
+
 input[type='file'] {
   padding: 0.6rem 0.75rem;
 }
 
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -205,6 +212,11 @@ a {
 }
 
 /* Karta ichidagi maydon kartadan ajralib tursin. */
+.stack textarea,
+.card textarea {
+  background: var(--bg);
+}
+
 .stack input {
   background: var(--bg);
 }

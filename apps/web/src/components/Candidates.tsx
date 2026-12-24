@@ -1,0 +1,181 @@
+'use client';
+
+// Uy egasi: ijarachiga savollar va nomzodlar. AI faqat solishtiradi, qaror uy egasiniki.
+import { useCallback, useEffect, useState } from 'react';
+import type { texts, Locale } from '../lib/i18n';
+import { ApiError, type Api, type User } from '../lib/session';
+
+type Question = { id: string; text: string; approved: boolean; rule: string };
+type Draft = { ownerText: string; questions: Question[]; skipped?: string[] };
+type Candidate = {
+  id: string;
+  name: string;
+  status: string;
+  summary: string | null;
+  movedIn: boolean | null;
+  percent: number | null;
+  answers: { question: string; value: string; match: 'yes' | 'no' | 'unclear'; note: string }[];
+};
+
+const MARK = { yes: '✓', no: '✗', unclear: '?' } as const;
+
+type Props = { api: Api; t: (typeof texts)[Locale]; listingId: string; onClosed: () => void };
+
+export default function Candidates({ api, t, listingId, onClosed }: Props) {
+  const [ownerText, setOwnerText] = useState('');
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [phone, setPhone] = useState<string | null>(null);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const c = t.hire;
+  const base = `/listings/${listingId}`;
+
+  const show = (draft: Draft) => {
+    setOwnerText(draft.ownerText);
+    setQuestions(draft.questions);
+    setSkipped(draft.skipped ?? []);
+  };
+  const loadCandidates = useCallback(async () => {
+    setCandidates(await api<Candidate[]>(`${base}/applications`));
+  }, [api, base]);
+
+  useEffect(() => {
+    void Promise.all([
+      api<Draft>(`${base}/questions`).then(show),
+      loadCandidates(),
+      api<User>('/me').then((me) => setPhone(me.phone)),
+    ]).catch(() => setError(t.failed));
+  }, [api, base, loadCandidates, t.failed]);
+
+  async function run(label: string, action: () => Promise<void>) {
+    setBusy(label);
+    setError('');
+    try {
+      await action();
+    } catch (failure) {
+      const reason = failure instanceof ApiError ? failure.reason : '';
+      setError(reason || t.sendFailed);
+    }
+    setBusy('');
+  }
+
+  const generate = () => run(c.generating, async () => {
+    show(await api<Draft>(`${base}/questions/generate`, { method: 'POST', body: { text: ownerText.trim() } }));
+  });
+
+  const approve = () => run(t.sending, async () => {
+    const body = { questions: questions.filter((q) => q.text.trim()).map(({ id, text }) => ({ id, text: text.trim() })) };
+    show(await api<Draft>(`${base}/questions`, { method: 'PUT', body }));
+  });
+
+  const decide = (id: string, path: string, body?: unknown) => run(t.sending, async () => {
+    await api(`/applications/${id}/${path}`, { method: 'POST', body });
+    await loadCandidates();
+    if ((body as { movedIn?: boolean } | undefined)?.movedIn) onClosed();
+  });
+
+  /** Telegram raqamni botga yuboradi; webhook uni bir necha soniyada yozadi. */
+  function sharePhone() {
+    window.Telegram?.WebApp?.requestContact?.((shared) => {
+      if (!shared) return;
+      void run(t.sending, async () => {
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const me = await api<User>('/me');
+          if (me.phone) return setPhone(me.phone);
+          await new Promise((done) => setTimeout(done, 1000));
+        }
+        throw new Error('phone');
+      });
+    });
+  }
+
+  const unsaved = questions.length > 0 && questions.some((q) => !q.approved);
+
+  return (
+    <>
+      <h2>{c.title}</h2>
+      <div className="card stack">
+        <label>
+          {c.wanted}
+          <textarea value={ownerText} maxLength={2000} rows={4} onChange={(event) => setOwnerText(event.target.value)} />
+        </label>
+        <p className="hint">{c.wantedHint}</p>
+        <button type="button" className="plain" disabled={!!busy || ownerText.trim().length < 10} onClick={() => void generate()}>
+          {busy === c.generating ? c.generating : c.generate}
+        </button>
+
+        {skipped.length > 0 && <p className="hint">{c.skipped} {skipped.join('; ')}</p>}
+        {questions.map((question, index) => (
+          <div className="row" key={question.id}>
+            <textarea className="grow" rows={2} value={question.text} maxLength={300} aria-label={`${c.question} ${index + 1}`}
+              onChange={(event) => setQuestions((list) => list.map((q) => (
+                q.id === question.id ? { ...q, text: event.target.value, approved: false } : q)))} />
+            <button type="button" className="plain" disabled={!!busy} aria-label={t.remove}
+              onClick={() => setQuestions((list) => list.filter((q) => q.id !== question.id)
+                .map((q) => ({ ...q, approved: false })))}>✕</button>
+          </div>
+        ))}
+        {unsaved && (
+          <button type="button" disabled={!!busy} onClick={() => void approve()}>{c.approveQuestions}</button>
+        )}
+        {questions.length > 0 && !unsaved && <p className="hint">✓ {c.approved}</p>}
+      </div>
+
+      {error && <p className="card error" role="alert">{error}</p>}
+
+      <h2>{c.candidates} · {candidates.length}</h2>
+      {phone === null && candidates.length > 0 && (
+        <div className="card stack">
+          <p className="hint">{c.phoneNeeded}</p>
+          <button type="button" disabled={!!busy} onClick={sharePhone}>{c.sharePhone}</button>
+        </div>
+      )}
+      {candidates.length === 0 && <p className="card hint">{c.none}</p>}
+      {candidates.map((candidate) => (
+        <article className="card stack" key={candidate.id}>
+          <div className="row">
+            <strong>{candidate.name}</strong>
+            <strong>{candidate.percent === null ? '—' : `${candidate.percent}%`}</strong>
+          </div>
+          <p className="hint">{c.status[candidate.status as keyof typeof c.status] ?? candidate.status}</p>
+          {candidate.summary && <p>{candidate.summary}</p>}
+          <details>
+            <summary>{c.answers}</summary>
+            {candidate.answers.map((answer) => (
+              <p key={answer.question}>
+                <span className={answer.match === 'no' ? 'error' : ''}>{MARK[answer.match]}</span> {answer.question}<br />
+                <strong>{answer.value}</strong>
+                {answer.note && <span className="hint"><br />{answer.note}</span>}
+              </p>
+            ))}
+          </details>
+
+          {(candidate.status === 'new' || candidate.status === 'ready') && (
+            <button type="button" disabled={!!busy || !phone} onClick={() => void decide(candidate.id, 'approve')}>
+              {c.approve}
+            </button>
+          )}
+          {['new', 'ready', 'approved'].includes(candidate.status) && candidate.movedIn === null && (
+            <button type="button" className="plain" disabled={!!busy} onClick={() => void decide(candidate.id, 'reject')}>
+              {c.reject}
+            </button>
+          )}
+          {candidate.status === 'approved' && candidate.movedIn === null && (
+            <>
+              <p>{c.outcome}</p>
+              <button type="button" disabled={!!busy} onClick={() => void decide(candidate.id, 'outcome', { movedIn: true })}>
+                {c.movedIn}
+              </button>
+              <button type="button" className="plain" disabled={!!busy}
+                onClick={() => void decide(candidate.id, 'outcome', { movedIn: false })}>
+                {c.notMovedIn}
+              </button>
+            </>
+          )}
+        </article>
+      ))}
+    </>
+  );
+}

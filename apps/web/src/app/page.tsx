@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Catalog from '../components/Catalog';
 import ListingView from '../components/ListingView';
 import Moderation from '../components/Moderation';
+import MyApplications from '../components/MyApplications';
 import NewListing from '../components/NewListing';
 import { texts, type Locale } from '../lib/i18n';
 import { deviceLocale, signIn, type Api, type Listing, type User } from '../lib/session';
@@ -97,6 +98,7 @@ export default function Home() {
       {user.role === 'moderator' && (
         <button className="plain" onClick={() => setReviewing(true)}>{t.review.title}</button>
       )}
+      <MyApplications api={api} t={t} />
       <h2>{t.myListings}</h2>
       {listings.length === 0 ? (
         <p className="card hint">{t.empty}</p>

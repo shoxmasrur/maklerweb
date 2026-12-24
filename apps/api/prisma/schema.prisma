@@ -221,6 +221,9 @@ model Application {
   tenant    User              @relation(fields: [tenantId], references: [id])
   status    ApplicationStatus @default(new)
   summary   String?
+  approvedAt     DateTime? @db.Timestamptz(3) // TZ+: tasdiqlangan vaqt, eslatma shundan hisoblanadi
+  followUpSentAt DateTime? @db.Timestamptz(3) // TZ+: uy egasidan natija so'ralgan vaqt
+  movedIn        Boolean? // TZ+: uy egasining javobi: uyga odam qo'yildimi
   createdAt DateTime          @default(now()) @db.Timestamptz(3)
 
   answers      Answer[]
@@ -242,6 +245,7 @@ model Answer {
   question      Question     @relation(fields: [questionId], references: [id])
   value         String
   match         Match
+  note          String       @default("") // TZ+: AI izohi: nega mos yoki mos emas
   source        AnswerSource @default(said)
 
   @@unique([applicationId, questionId])

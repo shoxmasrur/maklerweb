@@ -11,6 +11,7 @@
     "test": "pnpm build && node --env-file=.env --test dist/test/*.test.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@aws-sdk/client-s3": "^3.1196.0",
     "@aws-sdk/s3-request-presigner": "^3.1196.0",
     "@nestjs/common": "^12.7.6",

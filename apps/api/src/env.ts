@@ -8,6 +8,8 @@ export type Env = {
   S3_REGION: string;
   S3_ACCESS_KEY: string;
   S3_SECRET_KEY: string;
+  /** Bo'lmasa, AI qismi 503 qaytaradi, qolgani ishlaydi. */
+  ANTHROPIC_API_KEY?: string;
 };
 
 export const ENV = Symbol('ENV');
@@ -48,5 +50,6 @@ export function readEnv(source: Record<string, string | undefined>): Env {
   return {
     PORT, DATABASE_URL, REDIS_URL, BOT_TOKEN, WEBHOOK_SECRET,
     S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY, S3_SECRET_KEY,
+    ANTHROPIC_API_KEY: source.ANTHROPIC_API_KEY || undefined,
   };
 }

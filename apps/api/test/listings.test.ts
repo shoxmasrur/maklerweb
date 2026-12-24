@@ -10,6 +10,9 @@ import { NestFactory } from '@nestjs/core';
 import { Redis } from 'ioredis';
 import sharp from 'sharp';
 import { AppModule } from '../src/app.module.js';
+import { Interviewer, isForbidden, redact } from '../src/ai/interviewer.js';
+import { ApplicationsController } from '../src/applications/applications.controller.js';
+import { Notifier } from '../src/telegram/notifier.js';
 import { Sessions } from '../src/auth/session.js';
 import { readEnv } from '../src/env.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
@@ -23,11 +26,14 @@ let url: string;
 let db: PrismaClient;
 let owner: string;
 let stranger: string;
+const sent: { telegramId: bigint; text: string }[] = [];
+const seenByAi: string[][] = [];
 
 async function cleanup() {
   const where = { owner: { telegramId: { in: telegramIds } } };
   const media = await db.media.findMany({ where: { listing: where } });
   await Promise.all(media.map((m) => app.get(Storage).delete('media', m.fileKey)));
+  await db.application.deleteMany({ where: { OR: [{ listing: where }, { tenant: { telegramId: { in: telegramIds } } }] } });
   await db.listing.deleteMany({ where });
   await db.user.deleteMany({ where: { telegramId: { in: telegramIds } } });
 }
@@ -36,6 +42,20 @@ before(async () => {
   app = await NestFactory.create(AppModule.register(readEnv(process.env)), { logger: false });
   app.enableShutdownHooks();
   await app.listen(0, '127.0.0.1');
+  // Testlar Claude va Telegram'ga so'rov yubormaydi.
+  app.get(Notifier).send = async (telegramId, text) => void sent.push({ telegramId, text });
+  const ai = app.get(Interviewer);
+  ai.questions = async () => ({
+    items: [{ rule: 'Oilali bo\'lsin', question: 'Oilalimisiz?' }, { rule: 'Chekmasin', question: 'Chekasizmi?' }],
+    skipped: [],
+  });
+  ai.evaluate = async (items) => {
+    seenByAi.push(items.map((item) => item.answer));
+    return {
+      answers: items.map((item, id) => ({ id, match: item.answer === 'ha' ? 'yes' as const : 'no' as const, note: 'sinov' })),
+      summary: 'Xulosa',
+    };
+  };
   url = await app.getUrl();
   db = app.get(PrismaClient);
   await app.get(Storage).createBuckets();
@@ -51,7 +71,7 @@ before(async () => {
 after(async () => {
   const redis = app.get(Redis);
   const users = await db.user.findMany({ where: { telegramId: { in: telegramIds } } });
-  await redis.del(...users.flatMap((u) => [`limit:listing:${u.id}`, `limit:upload:${u.id}`, `limit:video:${u.id}`]));
+  await redis.del(...users.flatMap((u) => [`limit:listing:${u.id}`, `limit:upload:${u.id}`, `limit:video:${u.id}`, `limit:ai-questions:${u.id}`, `limit:apply:${u.id}`]));
   await cleanup();
   await app.close();
 });
@@ -219,4 +239,68 @@ test("qidiruvda faqat faol e'lon chiqadi, aniq manzil va egasi ko'rsatilmaydi", 
   }
   assert.equal((await call('GET', '/catalog?status=draft', stranger)).status, 400);
   assert.equal((await call('GET', '/catalog', 'soxta')).status, 401);
+});
+
+test("ariza: faqat tasdiqlangan savol beriladi, raqam tasdiqdan keyin ochiladi, natija e'lonni yopadi", async () => {
+  const { id } = await create();
+  await db.listing.update({ where: { id }, data: { status: 'active' } });
+  const draft = (await call('POST', `/listings/${id}/questions/generate`, owner, { text: 'Oilali va chekmaydigan odam' })).body;
+  assert.equal(draft.questions.length, 2);
+  assert.deepEqual((await call('GET', `/catalog/${id}/questions`, stranger)).body.questions, []);
+  assert.equal((await call('POST', `/listings/${id}/questions/generate`, stranger, { text: 'begona odam matni' })).status, 404);
+
+  const forbidden = { questions: [{ id: draft.questions[0].id, text: 'Millatingiz qanaqa?' }] };
+  assert.equal((await call('PUT', `/listings/${id}/questions`, owner, forbidden)).status, 400);
+  const questions = draft.questions.map(({ id, text }: { id: string; text: string }) => ({ id, text }));
+  assert.equal((await call('PUT', `/listings/${id}/questions`, owner, { questions })).status, 200);
+  const shown = (await call('GET', `/catalog/${id}/questions`, stranger)).body.questions;
+  assert.equal(shown.length, 2);
+  assert.equal('rule' in shown[0], false);
+
+  const answers = [{ questionId: shown[0].id, value: 'ha' }, { questionId: shown[1].id, value: "yo'q" }];
+  assert.equal((await call('POST', `/listings/${id}/applications`, stranger, { answers: [] })).status, 409);
+  assert.equal((await call('POST', `/listings/${id}/applications`, owner, { answers })).status, 404);
+  assert.equal((await call('POST', `/listings/${id}/applications`, stranger, { answers })).status, 201);
+  assert.equal((await call('POST', `/listings/${id}/applications`, stranger, { answers })).status, 409);
+  assert.deepEqual(seenByAi.at(-1), ['ha', "yo'q"]);
+
+  assert.equal((await call('GET', `/listings/${id}/applications`, stranger)).status, 404);
+  const [candidate] = (await call('GET', `/listings/${id}/applications`)).body;
+  assert.equal(candidate.percent, 50);
+  assert.equal('phone' in candidate, false);
+
+  const mine = async () => (await call('GET', '/applications/mine', stranger)).body.find(
+    (a: { id: string }) => a.id === candidate.id);
+  assert.equal((await mine()).owner, null);
+  assert.equal((await call('POST', `/applications/${candidate.id}/approve`)).status, 409);
+  await db.user.update({ where: { telegramId: telegramIds[0]! }, data: { phone: '+998000000021' } });
+  assert.equal((await call('POST', `/applications/${candidate.id}/approve`, stranger)).status, 404);
+  assert.equal((await call('POST', `/applications/${candidate.id}/approve`)).status, 204);
+  assert.equal((await mine()).owner.phone, '+998000000021');
+  assert.ok(sent.some((m) => m.telegramId === telegramIds[1] && m.text.includes('+998000000021')));
+
+  const followUps = app.get(ApplicationsController);
+  const before = sent.length;
+  await followUps.followUps();
+  assert.equal(sent.length, before);
+  const tomorrow = new Date(Date.now() + 25 * 3600 * 1000);
+  await followUps.followUps(tomorrow);
+  await followUps.followUps(tomorrow);
+  assert.equal(sent.filter((m) => m.text.includes('kelishdingizmi')).length, 1);
+
+  assert.equal((await call('POST', `/applications/${candidate.id}/outcome`, owner, { movedIn: true })).status, 204);
+  assert.equal((await db.listing.findUnique({ where: { id } }))?.status, 'closed');
+});
+
+test("AI'ga telefon va hujjat raqami yuborilmaydi; taqiqlangan savol tutiladi", () => {
+  for (const secret of ['+998 90 123 45 67', '901234567', '90 123 45 67', 'AB 1234567', '31234567890123']) {
+    assert.equal(redact(`raqam ${secret} edi`), 'raqam [raqam yashirildi] edi', secret);
+  }
+  assert.equal(redact('oyiga 3 000 000 so\'m, 2 kishi'), "oyiga 3 000 000 so'm, 2 kishi");
+  for (const text of ['Millatingiz?', 'Diningiz qaysi din?', "Sog'lig'ingiz qanday?", 'Ваша национальность?']) {
+    assert.ok(isForbidden(text), text);
+  }
+  for (const text of ['Oilalimisiz?', 'Chekasizmi?', 'Qancha muddatga?', 'Sizda uy hayvoni bormi?']) {
+    assert.equal(isForbidden(text), false, text);
+  }
 });

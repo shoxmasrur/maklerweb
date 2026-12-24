@@ -71,6 +71,8 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 6. Uy egasi tasdiqlasa, ijarachiga xabar va **uy egasining telefon raqami** boradi (TZ'da: uchrashuv kelishilgandan keyin edi).
 7. Ular telefonda kelishadi. Keyin bot uy egasidan so'raydi: kelishdingizmi, uyga odam qo'yildimi.
 
+> **Holat (2026-12-24):** 7 bandli oqimning birinchi varianti tayyor: AI savol tuzadi, uy egasi tasdiqlaydi, ijarachi bir shaklda javob beradi, AI foiz va izoh chiqaradi, tasdiqdan keyin raqam yuboriladi, bir kundan keyin natija so'raladi. Qolgani: ovozli kiritish (nai.uz), erkin suhbat va uy egasiga yuboriladigan savollar, hujjatlar.
+
 ## 4-bosqich. AI suhbat (FR-04, FR-07)
 
 - [ ] 4.1 (siz) AI model provayderi va byudjeti

@@ -2,6 +2,7 @@
 
 // Ijarachi: qidiruv va e'lon sahifasi. Aniq manzil bu yerda yo'q (server bermaydi).
 import { useEffect, useState } from 'react';
+import Apply from './Apply';
 import type { texts, Locale } from '../lib/i18n';
 import { REGIONS } from '../lib/regions';
 import { ApiError, type Api } from '../lib/session';
@@ -113,6 +114,8 @@ export default function Catalog({ api, t, onBack }: Props) {
             <video src={viaSite(video.url)} controls playsInline preload="metadata" />
           </figure>
         ))}
+
+        {!details.own && <Apply key={details.id} api={api} t={t} listingId={details.id} />}
 
         {!details.own && (
           <details>

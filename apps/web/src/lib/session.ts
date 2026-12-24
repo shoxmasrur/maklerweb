@@ -6,6 +6,8 @@ type WebApp = {
   initDataUnsafe: { user?: { language_code?: string } };
   ready(): void;
   expand(): void;
+  /** Eski Telegram'da yo'q bo'lishi mumkin. */
+  requestContact?(callback: (shared: boolean) => void): void;
 };
 
 declare global {
@@ -14,7 +16,7 @@ declare global {
   }
 }
 
-export type User = { id: string; name: string; locale: Locale; role: 'user' | 'moderator' | (string & {}) };
+export type User = { id: string; name: string; phone: string | null; locale: Locale; role: 'user' | 'moderator' | (string & {}) };
 export type Listing = {
   id: string;
   district: string;
