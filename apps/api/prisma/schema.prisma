@@ -1,0 +1,328 @@
+// TZ "Jadvallar" bo'limi asosida. TZ'dan farqlar "TZ+" izohi bilan.
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  user // uy egasi ham, ijarachi ham
+  moderator
+}
+
+enum Locale {
+  uz
+  ru
+}
+
+enum Currency {
+  UZS
+  USD
+}
+
+enum ListingStatus {
+  draft
+  moderation
+  active
+  closed
+  rejected
+}
+
+enum MediaType {
+  photo
+  video
+}
+
+enum TourStatus {
+  queued
+  processing
+  ready
+  approved
+  failed
+}
+
+enum ApplicationStatus {
+  new
+  ready
+  approved
+  verified
+  meeting
+  paid
+  rejected
+  cancelled
+}
+
+enum Match {
+  yes
+  no
+  unclear
+}
+
+enum AnswerSource {
+  said // o'zi aytdi
+  document // hujjat yuklandi
+}
+
+enum Sender {
+  ai
+  tenant
+  owner
+}
+
+enum DocumentStatus {
+  uploaded
+  seen
+  deleted
+}
+
+enum MeetingStatus {
+  proposed
+  accepted
+  declined
+  done
+}
+
+enum ContractStatus {
+  prepared
+  registered
+}
+
+enum ComplaintStatus {
+  open
+  resolved
+  dismissed
+}
+
+model User {
+  id         String   @id @default(uuid(7))
+  telegramId BigInt   @unique // TZ+: kirish Telegram orqali
+  phone      String?  @unique // kontakt ulashilguncha bo'sh
+  name       String
+  isVerified Boolean  @default(false)
+  role       Role     @default(user) // TZ+
+  locale     Locale   @default(uz) // TZ+
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  listings     Listing[]
+  applications Application[]
+  complaints   Complaint[]
+  auditLogs    AuditLog[]
+}
+
+model Listing {
+  id        String        @id @default(uuid(7))
+  ownerId   String
+  owner     User          @relation(fields: [ownerId], references: [id])
+  city      String // TZ+: qidiruv shahar va tuman bo'yicha (FR-05)
+  district  String // TZ+
+  mahalla   String // TZ+: uchrashuvgacha faqat shu ko'rinadi
+  address   String
+  latitude  Float? // TZ+: xarita
+  longitude Float? // TZ+
+  price     Decimal       @db.Decimal(14, 2)
+  currency  Currency      @default(UZS) // TZ+
+  rooms     Int
+  minTerm   Int // oy
+  amenities String[]      @default([]) // TZ+: jihozlar (FR-02)
+  status    ListingStatus @default(draft)
+
+  cadastreNumber      String? // TZ+: egalik tekshiruvi va shartnoma
+  ownershipVerifiedAt DateTime? @db.Timestamptz(3) // TZ+: bo'sh bo'lsa "tasdiqlanmagan"
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  media              Media[]
+  tours              Tour3D[]
+  requirements       Requirement[]
+  applications       Application[]
+  ownershipDocuments OwnershipDocument[]
+  complaints         Complaint[]
+
+  @@index([ownerId])
+  @@index([status, city, district, price])
+}
+
+// TZ+: kadastr hujjati (TZ'dagi Document faqat arizaga bog'langan)
+model OwnershipDocument {
+  id        String         @id @default(uuid(7))
+  listingId String
+  listing   Listing        @relation(fields: [listingId], references: [id])
+  fileKey   String
+  status    DocumentStatus @default(uploaded)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([listingId])
+}
+
+model Media {
+  id        String    @id @default(uuid(7))
+  listingId String
+  listing   Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  room      String
+  type      MediaType
+  fileKey   String // TZ'dagi url: S3 kaliti, havola so'rov paytida yasaladi
+
+  @@index([listingId])
+}
+
+model Tour3D {
+  id        String     @id @default(uuid(7))
+  listingId String
+  listing   Listing    @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  room      String
+  provider  String
+  jobId     String? // navbatda turganida hali yo'q
+  status    TourStatus @default(queued)
+  url       String?
+
+  @@unique([provider, jobId])
+  @@index([listingId])
+}
+
+model Requirement {
+  id         String  @id @default(uuid(7))
+  listingId  String
+  listing    Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  ownerText  String
+  rule       String
+  needsProof Boolean @default(false)
+  proofType  String?
+
+  questions Question[]
+  documents Document[]
+
+  @@index([listingId])
+}
+
+model Question {
+  id              String      @id @default(uuid(7))
+  requirementId   String
+  requirement     Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  text            String
+  order           Int
+  approvedByOwner Boolean     @default(false)
+
+  answers Answer[]
+
+  @@index([requirementId])
+}
+
+model Application {
+  id        String            @id @default(uuid(7))
+  listingId String
+  listing   Listing           @relation(fields: [listingId], references: [id])
+  tenantId  String
+  tenant    User              @relation(fields: [tenantId], references: [id])
+  status    ApplicationStatus @default(new)
+  summary   String?
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+
+  answers      Answer[]
+  messages     Message[]
+  documents    Document[]
+  meetings     Meeting[]
+  paymentMarks PaymentMark[]
+  contract     Contract?
+
+  @@unique([listingId, tenantId])
+  @@index([tenantId])
+}
+
+model Answer {
+  id            String       @id @default(uuid(7))
+  applicationId String
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  questionId    String
+  question      Question     @relation(fields: [questionId], references: [id])
+  value         String
+  match         Match
+  source        AnswerSource @default(said)
+
+  @@unique([applicationId, questionId])
+}
+
+model Message {
+  id            String      @id @default(uuid(7))
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  sender        Sender
+  text          String
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([applicationId, createdAt])
+}
+
+model Document {
+  id            String         @id @default(uuid(7))
+  applicationId String
+  application   Application    @relation(fields: [applicationId], references: [id])
+  requirementId String
+  requirement   Requirement    @relation(fields: [requirementId], references: [id])
+  fileKey       String
+  status        DocumentStatus @default(uploaded)
+  deleteAt      DateTime?      @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([applicationId])
+  @@index([deleteAt])
+}
+
+model Meeting {
+  id            String        @id @default(uuid(7))
+  applicationId String
+  application   Application   @relation(fields: [applicationId], references: [id])
+  startsAt      DateTime      @db.Timestamptz(3)
+  status        MeetingStatus @default(proposed)
+
+  @@index([applicationId])
+}
+
+model PaymentMark {
+  id            String      @id @default(uuid(7))
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id])
+  amount        Decimal     @db.Decimal(14, 2)
+  currency      Currency    @default(UZS) // TZ+
+  paidAt        DateTime    @db.Timestamptz(3)
+  periodStart   DateTime    @db.Date
+  periodEnd     DateTime    @db.Date
+
+  @@index([applicationId])
+}
+
+model Contract {
+  id                String         @id @default(uuid(7))
+  applicationId     String         @unique
+  application       Application    @relation(fields: [applicationId], references: [id])
+  status            ContractStatus @default(prepared)
+  certificateNumber String?
+}
+
+model Complaint {
+  id         String          @id @default(uuid(7))
+  reporterId String
+  reporter   User            @relation(fields: [reporterId], references: [id])
+  listingId  String
+  listing    Listing         @relation(fields: [listingId], references: [id])
+  reason     String
+  status     ComplaintStatus @default(open)
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@index([status])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid(7))
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([entityType, entityId])
+}

@@ -35,7 +35,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 ## 2-bosqich. Asos (FR-01, FR-02, FR-12)
 
 - [x] 2.1 NestJS skeleti, PostgreSQL, Redis (lokal), `.env` tekshiruvi
-- [ ] 2.2 Prisma sxemasi. TZ'ga qo'shimcha: `User.role` (moderator), kadastr raqami, egalik hujjati
+- [x] 2.2 Prisma sxemasi. TZ'ga qo'shimcha: `User.role` (moderator), kadastr raqami, egalik hujjati
 - [ ] 2.3 (siz) @BotFather'da bot ochish; Mini App uchun HTTPS manzil
 - [ ] 2.4 Telegram `initData` ni serverda tekshirib kirish, telefonni kontakt ulashish orqali olish, sessiya, limitlar
 - [ ] 2.5 Ruxsatlar (egalik va rol), AuditLog

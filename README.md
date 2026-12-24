@@ -10,6 +10,7 @@ Node 24+, pnpm va Docker kerak.
 pnpm install
 cp apps/api/.env.example apps/api/.env
 pnpm db:up
+pnpm --filter @ijara/api db:migrate
 pnpm test
 pnpm --filter @ijara/api start   # http://127.0.0.1:3001/health
 ```

@@ -9,3 +9,4 @@ dist/
 *.mov
 tools/kiri-sinov/videolar/
 tools/kiri-sinov/natijalar/
+apps/api/src/generated/
