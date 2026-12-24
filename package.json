@@ -4,6 +4,7 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
-    "test": "node --test tools/kiri-sinov/kiri.test.ts"
+    "test": "node --test tools/kiri-sinov/kiri.test.ts && pnpm --filter @ijara/api test",
+    "db:up": "docker compose up -d --wait"
   }
 }

@@ -19,7 +19,8 @@ Asosiy manba: loyiha ildizidagi texnik vazifa (PDF). Ziddiyat bo'lsa, taxmin qil
 - Hujjatni faqat e'lon egasi ko'radi; qisqa muddatli havola; har ochilish AuditLog'ga.
 - AI xizmatiga telefon va hujjat raqami yuborilmaydi.
 - Rad etilgan yoki yakunlangan ariza hujjatlari 30 kundan keyin o'chadi.
-- SMS kod, chat va arizaga rate limit.
+- Telegram `initData` imzosi va muddati serverda tekshiriladi (rasmiy hujjat bo'yicha); mijozdan kelgan user ID'ga ishonilmaydi.
+- Kirish, chat va arizaga rate limit.
 
 ## Yordamchi skill'lar
 ecc:nestjs-patterns, ecc:prisma-patterns, ecc:postgres-patterns, ecc:api-design, ecc:security-review

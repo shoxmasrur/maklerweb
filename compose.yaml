@@ -1,0 +1,27 @@
+# Faqat lokal ishlab chiqish uchun. Portlar 5433/6380: 5432 va 6379 kompyuterda band.
+name: maklerweb
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ijara
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: ijara
+    ports: ['127.0.0.1:5433:5432']
+    volumes: ['pgdata:/var/lib/postgresql']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'ijara']
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    ports: ['127.0.0.1:6380:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      retries: 30
+
+volumes:
+  pgdata:

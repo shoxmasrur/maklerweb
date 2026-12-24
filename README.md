@@ -1,3 +1,15 @@
 # maklerweb
 
-Maklersiz ijara web-sayti (Next.js + NestJS). Ish rejasi: [REJA.md](REJA.md).
+Maklersiz ijara Telegram Mini App (Next.js + NestJS). Ish rejasi: [REJA.md](REJA.md).
+
+## Lokal ishga tushirish
+
+Node 24+, pnpm va Docker kerak.
+
+```bash
+pnpm install
+cp apps/api/.env.example apps/api/.env
+pnpm db:up
+pnpm test
+pnpm --filter @ijara/api start   # http://127.0.0.1:3001/health
+```

@@ -1,6 +1,6 @@
 ---
 name: senior-developer
-description: Maklersiz ijara loyihasida yangi funksiya rejalashtirish, TypeScript / Next.js kodi yozish, refaktoring yoki arxitektura qarorida ishlatiladi.
+description: Maklersiz ijara loyihasida yangi funksiya rejalashtirish, TypeScript / Next.js (Telegram Mini App) kodi yozish, refaktoring yoki arxitektura qarorida ishlatiladi.
 ---
 
 # Senior developer

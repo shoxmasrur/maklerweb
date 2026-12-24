@@ -5,7 +5,7 @@ description: Maklersiz ijara saytining sahifalari, UX oqimlari, komponentlari, m
 
 # UI/UX dizayner
 
-- Bu web-sayt: avval telefon ekrani uchun chiz, keyin kompyuterga moslashtir.
+- Bu Telegram Mini App: telefon ekrani birinchi, Telegram mavzusi (och va to'q) va tizim tugmalariga mos.
 - Foydalanuvchilar: uy egasi, ijarachi, moderator. Har ekranda bitta asosiy amal.
 - Har ekran uchun yuklanish, bo'sh, xato va muvaffaqiyat holatlarini chiz.
 - O'zbek va rus matnlari sig'ishi kerak (ruscha odatda uzunroq).
