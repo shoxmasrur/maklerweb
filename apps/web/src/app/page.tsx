@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Moderation from '../components/Moderation';
 import NewListing from '../components/NewListing';
 import { texts, type Locale } from '../lib/i18n';
 import { deviceLocale, signIn, type Api, type Listing, type User } from '../lib/session';
@@ -15,6 +16,7 @@ export default function Home() {
   const [state, setState] = useState<State>({ step: 'loading' });
   const [locale, setLocale] = useState<Locale>('uz');
   const [creating, setCreating] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
 
   const load = useCallback(async () => {
     setState({ step: 'loading' });
@@ -65,6 +67,8 @@ export default function Home() {
     return <NewListing api={api} t={t} onDone={done} onCancel={done} />;
   }
 
+  if (reviewing) return <Moderation api={api} t={t} onBack={() => { setReviewing(false); void load(); }} />;
+
   async function switchLocale() {
     setLocale(other);
     // Saqlanmasa ham joriy oynada til o'zgaradi.
@@ -80,6 +84,10 @@ export default function Home() {
         </button>
       </header>
       <button onClick={() => setCreating(true)}>{t.addListing}</button>
+      {/* Tugma faqat ko'rsatish uchun: ruxsatni server har so'rovda tekshiradi. */}
+      {user.role === 'moderator' && (
+        <button className="plain" onClick={() => setReviewing(true)}>{t.review.title}</button>
+      )}
       <h2>{t.myListings}</h2>
       {listings.length === 0 ? (
         <p className="card hint">{t.empty}</p>

@@ -41,7 +41,7 @@ export class ModerationController {
       where: { status: 'moderation' },
       include: {
         owner: { select: { name: true, phone: true } },
-        media: { where: { type: 'photo' }, orderBy: { id: 'asc' } },
+        media: { orderBy: { id: 'asc' } },
         ownershipDocuments: { select: { id: true, status: true, createdAt: true }, orderBy: { id: 'asc' } },
       },
       orderBy: { updatedAt: 'asc' },
@@ -52,7 +52,13 @@ export class ModerationController {
         ...listing,
         price: price.toString(),
         version: updatedAt.toISOString(),
-        photos: await Promise.all(media.map((m) => this.storage.downloadUrl('media', m.fileKey))),
+        photos: await Promise.all(
+          media.filter((m) => m.type === 'photo').map((m) => this.storage.downloadUrl('media', m.fileKey)),
+        ),
+        videos: await Promise.all(
+          media.filter((m) => m.type === 'video')
+            .map(async (m) => ({ room: m.room, url: await this.storage.downloadUrl('media', m.fileKey) })),
+        ),
       })),
     );
   }

@@ -14,7 +14,7 @@ declare global {
   }
 }
 
-export type User = { id: string; name: string; locale: Locale };
+export type User = { id: string; name: string; locale: Locale; role: 'user' | 'moderator' | (string & {}) };
 export type Listing = {
   id: string;
   district: string;
