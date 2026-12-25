@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Ip, Patch, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Patch, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ENV, type Env } from '../env.js';
 import { PrismaClient, type User } from '../generated/prisma/client.js';
 import { z } from 'zod';
@@ -22,12 +22,13 @@ export class AuthController {
 
   @Post('auth/telegram')
   @HttpCode(200)
-  async login(@Body() body: { initData?: unknown } | undefined, @Ip() ip: string) {
-    await this.sessions.limit(`auth:${ip}`, 30, 60);
-
+  async login(@Body() body: { initData?: unknown } | undefined) {
     const initData = body?.initData;
     const telegram = typeof initData === 'string' ? verifyInitData(initData, this.env.BOT_TOKEN) : null;
     if (!telegram) throw new UnauthorizedException();
+    // Limit IP bo'yicha emas: proxy ortida hamma bitta manzildan keladi va bir kishi hammani to'sib qo'yardi.
+    // Imzosiz so'rov bazaga ham, Redis'ga ham yetib bormaydi.
+    await this.sessions.limit(`auth:${telegram.id}`, 30, 60);
 
     const user = await this.db.user.upsert({
       where: { telegramId: BigInt(telegram.id) },

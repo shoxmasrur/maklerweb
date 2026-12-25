@@ -5,8 +5,10 @@ import { Access, Audit, ModeratorGuard } from './access/access.js';
 import { Interviewer } from './ai/interviewer.js';
 import { Transcriber } from './ai/transcriber.js';
 import { ApplicationsController } from './applications/applications.controller.js';
+import { RentalController } from './applications/rental.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard, Sessions } from './auth/session.js';
+import { DocumentsController } from './documents/documents.controller.js';
 import { ENV, type Env } from './env.js';
 import { PrismaClient } from './generated/prisma/client.js';
 import { HealthController } from './health.controller.js';
@@ -34,7 +36,7 @@ export class AppModule implements OnApplicationShutdown {
       module: AppModule,
       controllers: [HealthController, AuthController, WebhookController, ListingsController, PhotosController,
         VideosController, CatalogController, OwnershipController, ComplaintsController, ModerationController,
-        ApplicationsController],
+        ApplicationsController, DocumentsController, RentalController],
       providers: [
         Sessions,
         AuthGuard,

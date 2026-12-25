@@ -135,6 +135,12 @@ input[type='file'] {
   padding: 0.6rem 0.75rem;
 }
 
+input[type='checkbox'] {
+  width: 24px;
+  min-height: 24px;
+  flex: none;
+}
+
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,

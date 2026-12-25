@@ -7,6 +7,7 @@ import type { Api, ListingDetails } from '../lib/session';
 import { viaSite } from '../lib/upload';
 import Candidates from './Candidates';
 import NewListing from './NewListing';
+import Rental from './Rental';
 
 type Props = { api: Api; t: (typeof texts)[Locale]; id: string; onBack: () => void };
 
@@ -71,9 +72,11 @@ export default function ListingView({ api, t, id, onBack }: Props) {
           )}
 
           {listing.status !== 'closed' && (
-            <Candidates api={api} t={t} listingId={listing.id}
+            <Candidates api={api} t={t} listingId={listing.id} price={listing.price}
               onClosed={() => setListing({ ...listing, status: 'closed' })} />
           )}
+
+          {listing.status === 'closed' && <Rental api={api} t={t} listing={listing} />}
 
           <h2>{t.photos} · {listing.photos.length}</h2>
           {listing.photos.length > 0 && (

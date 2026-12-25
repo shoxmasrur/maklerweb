@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import type { Api } from '../lib/session';
+import Documents from './Documents';
 
 type Mine = {
   id: string;
@@ -39,6 +40,8 @@ export default function MyApplications({ api, t }: { api: Api; t: (typeof texts)
             {item.owner?.phone && (
               <p>{item.owner.name}: <a href={`tel:${item.owner.phone}`}>{item.owner.phone}</a></p>
             )}
+            {['approved', 'verified'].includes(item.status) && <p className="error">{t.noMoneyYet}</p>}
+            {item.status === 'approved' && <Documents api={api} t={t} applicationId={item.id} />}
           </li>
         ))}
       </ul>

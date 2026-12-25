@@ -4,10 +4,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { texts, Locale } from '../lib/i18n';
 import { ApiError, type Api, type User } from '../lib/session';
+import { viaSite } from '../lib/upload';
 import { Messages, type Message } from './Apply';
+import PaymentForm from './PaymentForm';
 import VoiceButton from './VoiceButton';
 
-type Question = { id: string; text: string; approved: boolean; rule: string };
+type Question = {
+  id: string; text: string; approved: boolean; rule: string; proofType: string | null; proof: boolean;
+};
 type Draft = { ownerText: string; questions: Question[]; skipped?: string[] };
 type Candidate = {
   id: string;
@@ -19,13 +23,14 @@ type Candidate = {
   messages: Message[];
   asked: { id: string; text: string; answer: string | null }[];
   answers: { question: string; value: string; match: 'yes' | 'no' | 'unclear'; note: string }[];
+  documents: { id: string | null; label: string; seen: boolean }[];
 };
 
 const MARK = { yes: '✓', no: '✗', unclear: '?' } as const;
 
-type Props = { api: Api; t: (typeof texts)[Locale]; listingId: string; onClosed: () => void };
+type Props = { api: Api; t: (typeof texts)[Locale]; listingId: string; price: string; onClosed: () => void };
 
-export default function Candidates({ api, t, listingId, onClosed }: Props) {
+export default function Candidates({ api, t, listingId, price, onClosed }: Props) {
   const [ownerText, setOwnerText] = useState('');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -34,6 +39,7 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
   const [busy, setBusy] = useState('');
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [links, setLinks] = useState<Record<string, string>>({});
   const c = t.hire;
   const base = `/listings/${listingId}`;
 
@@ -78,14 +84,24 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
   }
 
   const approve = () => run(t.sending, async () => {
-    const body = { questions: questions.filter((q) => q.text.trim()).map(({ id, text }) => ({ id, text: text.trim() })) };
+    const body = {
+      questions: questions.filter((q) => q.text.trim()).map(({ id, text, proof }) => ({ id, text: text.trim(), proof })),
+    };
     show(await api<Draft>(`${base}/questions`, { method: 'PUT', body }));
   });
 
   const decide = (id: string, path: string, body?: unknown) => run(t.sending, async () => {
     await api(`/applications/${id}/${path}`, { method: 'POST', body });
     await loadCandidates();
-    if ((body as { movedIn?: boolean } | undefined)?.movedIn) onClosed();
+    // To'lov belgilansa, e'lon yopiladi.
+    if (path === 'payment') onClosed();
+  });
+
+  /** Havola qisqa muddatli. Alohida oyna o'rniga havola: Telegram ichida oyna ochilmasligi mumkin. */
+  const open = (documentId: string) => run(t.sending, async () => {
+    const { url } = await api<{ url: string }>(`/documents/${documentId}/open`, { method: 'POST' });
+    setLinks((all) => ({ ...all, [documentId]: viaSite(url) }));
+    await loadCandidates();
   });
 
   /** Telegram raqamni botga yuboradi; webhook uni bir necha soniyada yozadi. */
@@ -121,13 +137,23 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
 
         {skipped.length > 0 && <p className="hint">{c.skipped} {skipped.join('; ')}</p>}
         {questions.map((question, index) => (
-          <div className="row" key={question.id}>
-            <textarea className="grow" rows={2} value={question.text} maxLength={300} aria-label={`${c.question} ${index + 1}`}
-              onChange={(event) => setQuestions((list) => list.map((q) => (
-                q.id === question.id ? { ...q, text: event.target.value, approved: false } : q)))} />
-            <button type="button" className="plain" disabled={!!busy} aria-label={t.remove}
-              onClick={() => setQuestions((list) => list.filter((q) => q.id !== question.id)
-                .map((q) => ({ ...q, approved: false })))}>✕</button>
+          <div key={question.id}>
+            <div className="row">
+              <textarea className="grow" rows={2} value={question.text} maxLength={300} aria-label={`${c.question} ${index + 1}`}
+                onChange={(event) => setQuestions((list) => list.map((q) => (
+                  q.id === question.id ? { ...q, text: event.target.value, approved: false } : q)))} />
+              <button type="button" className="plain" disabled={!!busy} aria-label={t.remove}
+                onClick={() => setQuestions((list) => list.filter((q) => q.id !== question.id)
+                  .map((q) => ({ ...q, approved: false })))}>✕</button>
+            </div>
+            {question.proofType && (
+              <label className="row">
+                <input type="checkbox" checked={question.proof}
+                  onChange={(event) => setQuestions((list) => list.map((q) => (
+                    q.id === question.id ? { ...q, proof: event.target.checked, approved: false } : q)))} />
+                <span className="grow hint">{c.askProof} {question.proofType}</span>
+              </label>
+            )}
           </div>
         ))}
         {unsaved && (
@@ -184,22 +210,36 @@ export default function Candidates({ api, t, listingId, onClosed }: Props) {
             </div>
           ))}
 
+          {candidate.documents.map((document, index) => (
+            <div className="row" key={`${document.label}-${index}`}>
+              <span className="grow">{document.seen ? '✓ ' : ''}{document.label}</span>
+              {document.id === null ? (
+                <span className="hint">{c.notUploaded}</span>
+              ) : links[document.id] ? (
+                <a href={links[document.id]} target="_blank" rel="noreferrer">{c.viewDocument}</a>
+              ) : (
+                <button type="button" className="plain" disabled={!!busy} onClick={() => void open(document.id!)}>
+                  {c.openDocument}
+                </button>
+              )}
+            </div>
+          ))}
+
           {candidate.status === 'ready' && (
             <button type="button" disabled={!!busy || !phone} onClick={() => void decide(candidate.id, 'approve')}>
               {c.approve}
             </button>
           )}
-          {['new', 'ready', 'approved'].includes(candidate.status) && candidate.movedIn === null && (
+          {['new', 'ready', 'approved', 'verified'].includes(candidate.status) && candidate.movedIn === null && (
             <button type="button" className="plain" disabled={!!busy} onClick={() => void decide(candidate.id, 'reject')}>
               {c.reject}
             </button>
           )}
-          {candidate.status === 'approved' && candidate.movedIn === null && (
+          {['approved', 'verified'].includes(candidate.status) && candidate.movedIn === null && (
             <>
               <p>{c.outcome}</p>
-              <button type="button" disabled={!!busy} onClick={() => void decide(candidate.id, 'outcome', { movedIn: true })}>
-                {c.movedIn}
-              </button>
+              <PaymentForm t={t} price={price} disabled={!!busy}
+                onPay={(payment) => void decide(candidate.id, 'payment', payment)} />
               <button type="button" className="plain" disabled={!!busy}
                 onClick={() => void decide(candidate.id, 'outcome', { movedIn: false })}>
                 {c.notMovedIn}

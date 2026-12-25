@@ -1,6 +1,10 @@
 packages:
   - apps/*
   - packages/*
+overrides:
+  # Prisma CLI orqali keladigan zaif versiyalar (pnpm audit).
+  effect@<3.22.1: ^3.22.1
+  mysql2@<3.24.7: ^3.24.7
 allowBuilds:
   '@prisma/engines': true
   prisma: true

@@ -71,7 +71,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 6. Uy egasi tasdiqlasa, ijarachiga xabar va **uy egasining telefon raqami** boradi (TZ'da: uchrashuv kelishilgandan keyin edi).
 7. Ular telefonda kelishadi. Keyin bot uy egasidan so'raydi: kelishdingizmi, uyga odam qo'yildimi.
 
-> **Holat (2026-12-24):** 7 bandli oqimning birinchi varianti tayyor: AI savol tuzadi, uy egasi tasdiqlaydi, ijarachi bir shaklda javob beradi, AI foiz va izoh chiqaradi, tasdiqdan keyin raqam yuboriladi, bir kundan keyin natija so'raladi. Ovozli kiritish va ijarachi bilan erkin suhbat ham tayyor. Qolgani: hujjatlar. Savollar uy egasining tilida tuziladi, boshqa tildagi ijarachiga tarjima qilinmaydi.
+> **Holat (2026-12-24):** 7 bandli oqimning birinchi varianti tayyor: AI savol tuzadi, uy egasi tasdiqlaydi, ijarachi bir shaklda javob beradi, AI foiz va izoh chiqaradi, tasdiqdan keyin raqam yuboriladi, bir kundan keyin natija so'raladi. Ovozli kiritish va ijarachi bilan erkin suhbat ham tayyor. Hujjatlar tayyor (2026-12-25): uy egasi hujjatning o'zini ko'radi (qaror qilingan). Savollar uy egasining tilida tuziladi, boshqa tildagi ijarachiga tarjima qilinmaydi.
 
 ## 4-bosqich. AI suhbat (FR-04, FR-07)
 
@@ -89,30 +89,34 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 
 ## 5-bosqich. Tanlash (FR-08, FR-09, FR-10)
 
-- [ ] 5.1 Ariza holatlari bitta joyda (state machine)
-- [ ] 5.2 Kartochkalarni solishtirish, maqullash, rad etish
-- [ ] 5.3 Rozilik ekrani va hujjat yuklash
-- [ ] 5.4 Hujjatga qisqa muddatli havola, har ochilish AuditLog'ga
-- [ ] 5.5 30 kundan keyin avtomatik o'chirish (`cancelled` ham kirsin)
-- [ ] 5.6 Uchrashuv vaqtini kelishish, keyin raqam va manzil ochiladi
-- [ ] 5.7 Testlar: ruxsatlar va holat o'tishlari
+- [x] 5.1 Ariza holatlari bitta joyda (state machine): `apps/api/src/applications/status.ts`
+- [x] 5.2 Kartochkalarni solishtirish, maqullash, rad etish
+- [x] 5.3 Rozilik ekrani va hujjat yuklash (Telegram ichida telefonda sinalmagan)
+- [x] 5.4 Hujjatga qisqa muddatli havola, har ochilish AuditLog'ga
+- [x] 5.5 30 kundan keyin avtomatik o'chirish (`cancelled` ham kirsin)
+- ~~5.6 Uchrashuv vaqtini kelishish (FR-10)~~ bekor qilindi (2026-12-25, qaror): raqam tasdiqdan keyin ochiladi, ular telefonda kelishadi
+- [x] 5.7 Testlar: ruxsatlar va holat o'tishlari
 
 **Mezon:** maqullanmagan nomzoddan hujjat so'ralmaydi.
 
 ## 6-bosqich. Yakun (FR-11)
 
-- [ ] 6.1 "Uyni ko'rmaguncha pul bermang" ogohlantirishi
-- [ ] 6.2 "Pulni oldim": summa, sana, davr
-- [ ] 6.3 E'lonni yopish, qolgan nomzodlarga xabar
-- [ ] 6.4 ijara.soliq.uz'ga yo'naltirish, "Keyinroq" bosilganda jarima eslatmasi
-- [ ] 6.5 To'liq E2E test (9 qadam)
+- [x] 6.1 "Uyni ko'rmaguncha pul bermang" ogohlantirishi: e'lon sahifasi, "Mening arizalarim" va tasdiq xabari (o'zbek, rus)
+- [x] 6.2 "Pulni oldim": summa, sana, davr (oldindan to'ldirilgan). "Ha, odam qo'yildi" tugmasi o'rnini bosadi
+- [x] 6.3 E'lonni yopish, qolgan nomzodlarga xabar
+- [x] 6.4 ijara.soliq.uz'ga yo'naltirish, "Keyinroq" bosilganda jarima eslatmasi (jarima miqdori TZ'dan olingan, yurist tekshiruvi 7.1 da)
+- [x] 6.5 To'liq jarayon testi (API orqali): `apps/api/test/e2e.test.ts`. Ekranlar brauzer va Telegramda sinalmagan (7.4)
 
 **Mezon:** e'lon yopiladi, boshqa nomzodlarga xabar boradi.
 
 ## 7-bosqich. Haqiqiy sinov
 
 - [ ] 7.1 (siz) Yurist xulosasi (shaxsiy ma'lumotlar)
-- [ ] 7.2 Xavfsizlik tekshiruvi
+- [ ] 7.2 Xavfsizlik tekshiruvi. Kod ko'rildi (2026-12-25): kirish limiti foydalanuvchiga bog'landi, zaif paket versiyalari yangilandi, ikki xavfsizlik header'i qo'shildi. Ochiq qolganlar:
+  - server qo'yilgach qayta tekshirish (HTTPS, S3, loglar)
+  - tasdiqlanmay qolgan `uploads/` fayllari o'chmaydi (S3 lifecycle, 7.3)
+  - uy egasi javob bermasa, ijarachi hujjati o'chmaydi (**(siz)**: muddat, taklif 60 kun)
+  - kadastr hujjatlarining saqlash muddati yo'q (**(siz)**)
 - [ ] 7.3 Server, zaxira nusxa, monitoring
 - [ ] 7.4 Telegram'ning Android, iPhone va kompyuter versiyalarida sinov
 - [ ] 7.5 (siz) Bitta shaharda 10 ta uy egasi
@@ -123,7 +127,6 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 
 | Savol | Qachongacha kerak |
 |---|---|
-| Uy egasi hujjatning o'zini ko'radimi yoki faqat belgini? | 5-bosqich |
 | Ijarachi ham "Pul berdim" deb belgilaydimi? | 6-bosqich |
 | Daromad modeli va 3D xarajatini kim to'laydi? | 7-bosqich |
 | Birinchi shahar | 7-bosqich |

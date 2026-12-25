@@ -34,6 +34,7 @@ async function cleanup() {
   const where = { owner: { telegramId: { in: telegramIds } } };
   const media = await db.media.findMany({ where: { listing: where } });
   await Promise.all(media.map((m) => app.get(Storage).delete('media', m.fileKey)));
+  await db.paymentMark.deleteMany({ where: { application: { listing: where } } });
   await db.application.deleteMany({ where: { OR: [{ listing: where }, { tenant: { telegramId: { in: telegramIds } } }] } });
   await db.listing.deleteMany({ where });
   await db.user.deleteMany({ where: { telegramId: { in: telegramIds } } });
@@ -48,7 +49,10 @@ before(async () => {
   app.get(Transcriber).text = async (audio, type) => `${type}:${audio.length}`;
   const ai = app.get(Interviewer);
   ai.questions = async () => ({
-    items: [{ rule: 'Oilali bo\'lsin', question: 'Oilalimisiz?' }, { rule: 'Chekmasin', question: 'Chekasizmi?' }],
+    items: [
+      { rule: 'Oilali bo\'lsin', question: 'Oilalimisiz?', proof: null },
+      { rule: 'Chekmasin', question: 'Chekasizmi?', proof: null },
+    ],
     skipped: [],
   });
   ai.reply = async (chat) => chat.history.at(-1)!.text.endsWith('?')
@@ -312,9 +316,11 @@ test("ariza: faqat tasdiqlangan savol beriladi, raqam tasdiqdan keyin ochiladi, 
   const tomorrow = new Date(Date.now() + 25 * 3600 * 1000);
   await followUps.followUps(tomorrow);
   await followUps.followUps(tomorrow);
-  assert.equal(sent.filter((m) => m.text.includes('kelishdingizmi')).length, 1);
+  // Boshqa test fayllari parallel yuradi: faqat shu test egasiga kelgan eslatma sanaladi.
+  assert.equal(sent.filter((m) => m.telegramId === telegramIds[0] && m.text.includes('kelishdingizmi')).length, 1);
 
-  assert.equal((await call('POST', `/applications/${candidate.id}/outcome`, owner, { movedIn: true })).status, 204);
+  assert.equal((await call('POST', `/applications/${candidate.id}/payment`, owner,
+    { amount: 300, paidAt: '2026-01-10', periodStart: '2026-01-10', periodEnd: '2026-02-10' })).status, 204);
   assert.equal((await db.listing.findUnique({ where: { id } }))?.status, 'closed');
 });
 

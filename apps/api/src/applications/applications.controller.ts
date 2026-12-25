@@ -22,20 +22,25 @@ import { Access } from '../access/access.js';
 import { Interviewer, isForbidden, redact, type Language } from '../ai/interviewer.js';
 import { Transcriber } from '../ai/transcriber.js';
 import { AuthGuard, Sessions, type AuthRequest } from '../auth/session.js';
+import { requiredDocuments } from '../documents/documents.controller.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { parse } from '../listings/input.js';
 import { Notifier } from '../telegram/notifier.js';
+import { AGREED, from } from './status.js';
 
 const generate = z.strictObject({ text: z.string().trim().min(10).max(2000) });
 const approveQuestions = z.strictObject({
-  questions: z.array(z.strictObject({ id: z.string().max(40), text: z.string().trim().min(3).max(300) })).max(10),
+  questions: z.array(z.strictObject({
+    id: z.string().max(40),
+    text: z.string().trim().min(3).max(300),
+    proof: z.boolean().optional(), // maqullangach hujjat so'ralsinmi
+  })).max(10),
 });
 const message = z.strictObject({ text: z.string().trim().min(1).max(500).optional() });
 const ownerAnswer = z.strictObject({ text: z.string().trim().min(1).max(500) });
-const movedIn = z.strictObject({ movedIn: z.boolean() });
+const notAgreed = z.strictObject({ movedIn: z.literal(false) });
 
-const WAITING = ['new', 'ready'] as const;
 const FOLLOW_UP_AFTER_MS = 24 * 3600 * 1000;
 const CHECK_EVERY_MS = 15 * 60 * 1000;
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
@@ -138,7 +143,7 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
   async followUps(now = new Date()): Promise<void> {
     const due = await this.db.application.findMany({
       where: {
-        status: 'approved',
+        status: { in: AGREED },
         movedIn: null,
         followUpSentAt: null,
         approvedAt: { lte: new Date(now.getTime() - FOLLOW_UP_AFTER_MS) },
@@ -180,10 +185,19 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     await this.db.$transaction(async (tx) => {
       // Javob berilgan savol o'chmaydi (eski arizalar o'qilishi kerak), faqat o'chirib qo'yiladi.
       await tx.question.updateMany({ where: { requirement: { listingId } }, data: { approvedByOwner: false } });
-      await tx.requirement.deleteMany({ where: { listingId, questions: { every: { answers: { none: {} } } } } });
+      await tx.requirement.deleteMany({
+        where: { listingId, questions: { every: { answers: { none: {} } } }, documents: { none: {} } },
+      });
       for (const [order, item] of items.entries()) {
         await tx.requirement.create({
-          data: { listingId, ownerText: text, rule: item.rule, questions: { create: { text: item.question, order } } },
+          data: {
+            listingId,
+            ownerText: text,
+            rule: item.rule,
+            needsProof: item.proof !== null,
+            proofType: item.proof,
+            questions: { create: { text: item.question, order } },
+          },
         });
       }
     });
@@ -217,12 +231,18 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     }
     await this.db.$transaction(async (tx) => {
       await tx.question.updateMany({ where: { requirement: { listingId } }, data: { approvedByOwner: false } });
-      for (const [order, { id, text }] of questions.entries()) {
+      for (const [order, { id, text, proof }] of questions.entries()) {
         const { count } = await tx.question.updateMany({
           where: { id, requirement: { listingId } },
           data: { text, order, approvedByOwner: true },
         });
         if (!count) throw new NotFoundException();
+        if (proof === undefined) continue;
+        // Hujjat nomi yo'q talabga "so'ralsin" qo'yib bo'lmaydi.
+        await tx.requirement.updateMany({
+          where: { questions: { some: { id } }, proofType: { not: null } },
+          data: { needsProof: proof },
+        });
       }
     });
     return this.current(listingId);
@@ -274,7 +294,7 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
       price: listing.price.toString(),
       currency: listing.currency,
       // Raqam faqat uy egasi tasdiqlagandan keyin ko'rinadi.
-      owner: status === 'approved' ? { name: listing.owner.name, phone: listing.owner.phone } : null,
+      owner: AGREED.includes(status) ? { name: listing.owner.name, phone: listing.owner.phone } : null,
     }));
   }
 
@@ -290,11 +310,21 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
         answers: { include: { question: { select: { text: true, order: true } } } },
         messages: { select: { sender: true, text: true }, orderBy: { id: 'asc' } },
         asked: { select: { id: true, text: true, answer: true }, orderBy: { id: 'asc' } },
+        documents: { where: { status: { not: 'deleted' } }, select: { id: true, requirementId: true, status: true } },
       },
       orderBy: { id: 'asc' },
     });
+    // Hujjatlar faqat maqullangan nomzodda ko'rinadi.
+    const proofs = new Map(await Promise.all(applications.map(async ({ id, status, documents }) => {
+      const required = AGREED.includes(status) ? await requiredDocuments(this.db, id) : [];
+      return [id, required.map(({ id: requirementId, proofType }) => {
+        const file = documents.find((document) => document.requirementId === requirementId);
+        return { label: proofType, id: file?.id ?? null, seen: file?.status === 'seen' };
+      })] as const;
+    })));
     return applications
       .map(({ id, status, summary, movedIn, tenant, answers, messages, asked }) => ({
+        documents: proofs.get(id)!,
         messages,
         asked,
         id,
@@ -336,13 +366,22 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     const { tenant, listing } = await this.owned(request.userId!, id);
     if (!listing.owner.phone) throw new ConflictException('Avval telefon raqamingizni ulashing');
     const { count } = await this.db.application.updateMany({
-      where: { id, status: { in: [...WAITING] } },
+      where: { id, status: { in: from('approved') } },
       data: { status: 'approved', approvedAt: new Date() },
     });
     if (!count) throw new ConflictException('Ariza allaqachon hal qilingan');
+    const proofs = (await requiredDocuments(this.db, id)).map((requirement) => requirement.proofType);
+    const place = `${listing.district}, ${listing.mahalla}`;
+    const contact = `${listing.owner.name}, ${listing.owner.phone}`;
+    const wanted = proofs.join(', ');
+    // Ogohlantirish (REJA 6.1) ijarachining tilida boradi.
     await this.bot.send(
       tenant.telegramId,
-      `Arizangiz tasdiqlandi: ${listing.district}, ${listing.mahalla}.\nUy egasi: ${listing.owner.name}, ${listing.owner.phone}\nQo'ng'iroq qilib uchrashuvni kelishing. Uyni ko'rmaguncha pul bermang.`,
+      tenant.locale === 'ru'
+        ? `Ваша заявка одобрена: ${place}.\nВладелец: ${contact}\nПозвоните и договоритесь о встрече.\n⚠️ Не платите, пока не посмотрите жильё.` +
+          (wanted && `\n\nВладелец просит документы: ${wanted}. Загрузите их в приложении.`)
+        : `Arizangiz tasdiqlandi: ${place}.\nUy egasi: ${contact}\nQo'ng'iroq qilib uchrashuvni kelishing.\n⚠️ Uyni ko'rmaguncha pul bermang.` +
+          (wanted && `\n\nUy egasi hujjat so'raydi: ${wanted}. Ilovada yuklang.`),
     );
   }
 
@@ -351,36 +390,24 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
   async reject(@Req() request: AuthRequest, @Param('id') id: string) {
     const { tenant, listing } = await this.owned(request.userId!, id);
     const { count } = await this.db.application.updateMany({
-      where: { id, status: { in: [...WAITING, 'approved'] } },
+      where: { id, status: { in: from('rejected') } },
       data: { status: 'rejected' },
     });
     if (!count) throw new ConflictException('Ariza allaqachon hal qilingan');
     await this.bot.send(tenant.telegramId, `${listing.district}, ${listing.mahalla} bo'yicha arizangiz tanlanmadi.`);
   }
 
-  /** "Kelishdingizmi, uyga odam qo'yildimi?" savoliga javob. */
+  /** "Kelishdingizmi?" savoliga "yo'q" javobi. "Ha" — "Pulni oldim" (rental.controller.ts). */
   @Post('applications/:id/outcome')
   @HttpCode(204)
   async outcome(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
-    const { listing } = await this.owned(request.userId!, id);
-    const input = parse(movedIn, body);
-    const others = await this.db.$transaction(async (tx) => {
-      const { count } = await tx.application.updateMany({
-        where: { id, status: 'approved', movedIn: null },
-        data: { movedIn: input.movedIn, ...(!input.movedIn && { status: 'cancelled' as const }) },
-      });
-      if (!count) throw new ConflictException('Bu ariza bo\'yicha javob berilgan');
-      if (!input.movedIn) return [];
-      // Uyga odam qo'yildi: e'lon yopiladi, qolgan nomzodlarga xabar boradi.
-      await tx.listing.update({ where: { id: listing.id }, data: { status: 'closed' } });
-      const open = { listingId: listing.id, id: { not: id }, status: { in: [...WAITING, 'approved' as const] } };
-      const waiting = await tx.application.findMany({ where: open, include: { tenant: true } });
-      await tx.application.updateMany({ where: open, data: { status: 'rejected' } });
-      return waiting.map((application) => application.tenant.telegramId);
+    await this.owned(request.userId!, id);
+    parse(notAgreed, body);
+    const { count } = await this.db.application.updateMany({
+      where: { id, status: { in: AGREED }, movedIn: null },
+      data: { movedIn: false, status: 'cancelled' },
     });
-    for (const telegramId of others) {
-      await this.bot.send(telegramId, `${listing.district}, ${listing.mahalla} dagi uy band bo'ldi.`);
-    }
+    if (!count) throw new ConflictException('Bu ariza bo\'yicha javob berilgan');
   }
 
   private async chat(listingId: string, tenantId: string) {
@@ -466,7 +493,10 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
         this.db.answer.create({ data: { applicationId: id, questionId, value, match: 'unclear' } }),
       ),
       ...(asked ? [this.db.listingQuestion.create({ data: { applicationId: id, text: asked } })] : []),
-      ...(completed ? [this.db.application.update({ where: { id }, data: { status: 'ready' } })] : []),
+      // Suhbat davomida uy egasi rad etgan bo'lsa, ariza qayta ochilmaydi.
+      ...(completed
+        ? [this.db.application.updateMany({ where: { id, status: { in: from('ready') } }, data: { status: 'ready' } })]
+        : []),
     ]);
 
     if (asked) {
@@ -522,7 +552,7 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     // Tasdiqlangan savollar; hali tasdiqlanmagan bo'lsa, oxirgi qoralama.
     const all = await this.db.question.findMany({
       where: { requirement: { listingId }, OR: [{ approvedByOwner: true }, { answers: { none: {} } }] },
-      include: { requirement: { select: { rule: true, ownerText: true } } },
+      include: { requirement: { select: { rule: true, ownerText: true, needsProof: true, proofType: true } } },
       orderBy: { order: 'asc' },
     });
     const approved = all.filter((question) => question.approvedByOwner);
@@ -530,7 +560,10 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
     return {
       ownerText: shown[0]?.requirement.ownerText ?? '',
       questions: shown.map(({ id, text, approvedByOwner, requirement }) => (
-        { id, text, approved: approvedByOwner, rule: requirement.rule }
+        {
+          id, text, approved: approvedByOwner, rule: requirement.rule,
+          proofType: requirement.proofType, proof: requirement.needsProof,
+        }
       )),
     };
   }

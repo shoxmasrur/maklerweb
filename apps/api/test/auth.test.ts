@@ -122,8 +122,10 @@ test("foydalanuvchi faqat tilini o'zgartira oladi", async () => {
   assert.deepEqual([user.locale, user.role], ['uz', 'user']);
 });
 
-test("bir daqiqada 30 tadan ko'p kirish urinishi to'siladi", async () => {
+test("kirish limiti har foydalanuvchiga alohida: bir kishi boshqalarni to'sib qo'ymaydi", async () => {
+  for (let i = 0; i < 31; i++) assert.equal((await post('/auth/telegram', {})).status, 401);
   let status = 0;
-  for (let i = 0; i < 31; i++) status = (await post('/auth/telegram', {})).status;
+  for (let i = 0; i < 31; i++) status = (await post('/auth/telegram', { initData: sign(ids[0]!) })).status;
   assert.equal(status, 429);
+  assert.equal((await post('/auth/telegram', { initData: sign(ids[1]!) })).status, 200);
 });

@@ -11,6 +11,14 @@ const config: NextConfig = {
   // Katta video proxy orqali 30 soniyadan (standart) uzoqroq yuklanadi.
   // Standart 10 MB chegarasi videoni kesib qo'yadi. Haqiqiy serverda fayl to'g'ridan-to'g'ri S3'ga boradi.
   experimental: { proxyTimeout: 600_000, proxyClientMaxBodySize: '510mb' },
+  // `X-Frame-Options` qo'yilmaydi: Telegram web Mini App'ni iframe ichida ochadi.
+  headers: async () => [{
+    source: '/:path*',
+    headers: [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+    ],
+  }],
   rewrites: async () => [
     { source: '/api/:path*', destination: `${api}/:path*` },
     ...(storage ? [{ source: '/s3/:path*', destination: `${storage}/:path*` }] : []),
