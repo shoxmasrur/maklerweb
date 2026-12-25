@@ -8,7 +8,8 @@
     "moderator": "node --env-file=.env dist/src/cli/set-moderator.js",
     "storage:init": "node --env-file=.env dist/src/storage/init.js",
     "start": "node --env-file=.env dist/src/main.js",
-    "test": "pnpm build && node --env-file=.env --test dist/test/*.test.js"
+    "test": "pnpm build && node --env-file=.env --test dist/test/*.test.js",
+    "eval:ai": "pnpm build && node --env-file=.env dist/test/ai-eval.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

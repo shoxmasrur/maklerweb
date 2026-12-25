@@ -71,7 +71,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 6. Uy egasi tasdiqlasa, ijarachiga xabar va **uy egasining telefon raqami** boradi (TZ'da: uchrashuv kelishilgandan keyin edi).
 7. Ular telefonda kelishadi. Keyin bot uy egasidan so'raydi: kelishdingizmi, uyga odam qo'yildimi.
 
-> **Holat (2026-12-24):** 7 bandli oqimning birinchi varianti tayyor: AI savol tuzadi, uy egasi tasdiqlaydi, ijarachi bir shaklda javob beradi, AI foiz va izoh chiqaradi, tasdiqdan keyin raqam yuboriladi, bir kundan keyin natija so'raladi. Ovozli kiritish va ijarachi bilan erkin suhbat ham tayyor. Qolgani: 20 ta sinov suhbati (4.9), hujjatlar.
+> **Holat (2026-12-24):** 7 bandli oqimning birinchi varianti tayyor: AI savol tuzadi, uy egasi tasdiqlaydi, ijarachi bir shaklda javob beradi, AI foiz va izoh chiqaradi, tasdiqdan keyin raqam yuboriladi, bir kundan keyin natija so'raladi. Ovozli kiritish va ijarachi bilan erkin suhbat ham tayyor. Qolgani: hujjatlar. Savollar uy egasining tilida tuziladi, boshqa tildagi ijarachiga tarjima qilinmaydi.
 
 ## 4-bosqich. AI suhbat (FR-04, FR-07)
 
@@ -83,7 +83,7 @@ Manba: `Maklersiz ijara ilovasi texnik vazifa.pdf`. Ziddiyat bo'lsa, TZ ustun.
 - [x] 4.6 Chat: AI o'zini tanishtiradi, noma'lum savolni uy egasiga yuboradi
 - [x] 4.7 Kartochka: mos / mos emas / noaniq, manba, to'liq suhbat. Mos kelmaganlar ham ko'rinadi
 - [x] 4.8 Holat o'zgarganda bot orqali xabar
-- [ ] 4.9 20 ta sinov suhbati (o'zbek va rus)
+- [x] 4.9 20 ta sinov suhbati (o'zbek va rus): `pnpm eval:ai` (haqiqiy AI, pullik). 2026-12-25: to'qima javob, rad etish va taqiqlangan savol yo'q
 
 **Mezon:** 20 ta suhbatda AI javob to'qimaydi va hech kimni rad etmaydi.
 

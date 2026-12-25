@@ -439,6 +439,7 @@ export class ApplicationsController implements OnModuleInit, OnModuleDestroy {
           jihozlar: listing.amenities,
         },
         pending: pending.map((q) => q.text),
+        ownerLanguage: listing.owner.locale,
         known: known.map((q) => ({ question: q.text, answer: q.answer! })),
         history: [...messages.slice(-20).map((m) => ({ from: m.sender, text: m.text })), { from: 'tenant' as const, text }],
       },
